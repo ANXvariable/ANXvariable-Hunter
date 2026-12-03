@@ -14,7 +14,7 @@ mods["ReturnsAPI-ReturnsAPI"].auto{
 PATH = _ENV["!plugins_mod_folder_path"]
 local NAMESPACE = "anx"
 local debugmsg = "If you're reading this, I forgot to remove the debug message."
-local do_chinytozo_spawn = false
+local do_chinytozo_spawn = true
 
 local ssrOn = false
 mods.on_all_mods_loaded(function()
@@ -190,20 +190,79 @@ len = nil
 local initialize = function()
     hotload = true
     require("./Util/utility")
+    
+    -- Load the common survivor sprites into a table
+    local sprites = {
+        idle = rapi_sprite("hunter_idle", "sHunterIdle.png", 1, 14, 15),
+        walk = rapi_sprite("hunter_walk", "sHunterRun.png", 4, 12, 24),
+        jump = rapi_sprite("hunter_jump", "sHunterSault.png", 4, 14, 14),
+        jump_peak = rapi_sprite("hunter_jump_peak", "sHunterSault.png", 4, 14, 14),
+        fall = rapi_sprite("hunter_fall", "sHunterSault.png", 4, 14, 14),
+        climb = rapi_sprite("hunter_climb", "sHunterElevator.png", 1, 14, 15),
+        climb_hurt = rapi_sprite("hunter_climb_hurt", "sHunterElevator.png", 1, 14, 18), 
+        death = rapi_sprite("hunter_death", "sHunterDeath.png", 20, 34, 58),
+        decoy = rapi_sprite("hunter_decoy", "sHunterDecoy.png", 1, 17, 20),
+    }
+
+    --spr_half
+    local spr_idle_half = rapi_sprite("hunter_idle_half", "sHunterIdleHalf.png", 1, 14, 15)
+    local spr_walk_half = rapi_sprite("hunter_walk_half", "sHunterRunHalf.png", 4, 12, 24)
+    local spr_jump_half = rapi_sprite("hunter_jump_half", "sHunterJumpHalf.png", 1, 12, 24)
+    local spr_jump_peak_half = rapi_sprite("hunter_jump_peak_half", "sHunterJumpHalf.png", 1, 12, 24)
+    local spr_fall_half = rapi_sprite("hunter_fall_half", "sHunterJumpHalf.png", 1, 12, 24)
+
+    local spr_shoot1_half = rapi_sprite("hunter_shoot1_half", "sHunterShoot1Half.png", 4, 13, 25)
+    
+    --placeholder category, todo organize later
+    local spr_skills = rapi_sprite("sHunterSkills", "sHunterSkills.png", 5, 0, 0)
+    local spr_loadout = rapi_sprite("sSelectHunter", "sSelectHunter.png", 18, 28)
+    local spr_portrait = rapi_sprite("sHunterPortrait", "sHunterPortrait.png", 3)
+    local spr_portrait_small = rapi_sprite("sHunterPortraitSmall", "sHunterPortraitSmall.png")
+    local spr_portrait_cropped = rapi_sprite("sHunterPortraitC", "sHunterPortraitC.png")
+    local spr_palette = rapi_sprite("sHunterPalette", "sHunterPalette.png")
+    local spr_log = rapi_sprite("sPortraitHunter", "sPortraitHunter.png")
+    local spr_flashshift = rapi_sprite("sHunterFlashShift", "sHunterFlashShift.png", 4, 19, 17)
+    local spr_flashshifttrail = rapi_sprite("sHunterFlashShift", "sHunterFlashShift.png", 4, 19, 17)
+    --local spr_morphandbomb = rapi_sprite("hunter_morphandbomb", "sHunterMorphAndBomb.png", 10, 6, 0)
+    local spr_morph = rapi_sprite("sHunterMorph", "sHunterMorph.png", 8, 6, 0)
+    local spr_morph2 = rapi_sprite("sHunterMorph2", "sHunterMorph2.png", 8, 6, 12)
+
+    local spr_beam = rapi_sprite("sHunterBeam", "sHunterBeam.png", 4)
+    local spr_beam_c0000 = rapi_sprite("sHunterBeamC0000", "sHunterBeamC0000.png", 4, 14, 4)
+    local spr_beam_cs000 = rapi_sprite("sHunterBeamCS000", "sHunterBeamCS000.png", 4, 14, 2)
+    local spr_beam_csi00 = rapi_sprite("sHunterBeamCSI00", "sHunterBeamCSI00.png", 4, 14, 2)
+    local spr_beam_csiw0 = rapi_sprite("sHunterBeamCSIW0", "sHunterBeamCSIW0.png", 4, 14, 2)
+    local spr_beam_csiwp = rapi_sprite("sHunterBeamCSIWP", "sHunterBeamCSIWP.png", 4, 14, 2)
+    local spr_beam_0s000 = rapi_sprite("sHunterBeam0S000", "sHunterBeam0S000.png", 4)
+    local spr_beam_0si00 = rapi_sprite("sHunterBeam0SI00", "sHunterBeam0SI00.png", 4)
+    local spr_beam_0siw0 = rapi_sprite("sHunterBeam0SIW0", "sHunterBeam0SIW0.png", 4)
+    local spr_beam_0siwp = rapi_sprite("sHunterBeam0SIWP", "sHunterBeam0SIWP.png", 4)
+    local spr_beam_flare_0000 = rapi_sprite("sSparksHunterChargeFlare", "sSparksHunterChargeFlare.png", 5, 12, 12)
+    local spr_missile = rapi_sprite("sHunterMissile", "sHunterMissile.png", 3, 22)
+    local sPickupMissile = rapi_sprite("sPickupMissile", "sPickupMissile.png", 4, 4, 7)
+    local sPickupEnergy = rapi_sprite("sPickupEnergy", "sPickupEnergy.png", 4, 11, 11)
+    local spr_missile_explosion = gm.constants.sEfMissileExplosion
+    local spr_bomb = rapi_sprite("sHunterBomb", "sHunterBomb.png")
+    local spr_powerbomb = rapi_sprite("sHunterPowerBomb", "sHunterPowerBomb.png")
+    local spr_powerbomb_explosion = rapi_sprite("sHunterPowerBombExplode", "sHunterPowerBombExplode.png", 8, 889, 499)
+    local spr_chinytozo = rapi_sprite("sChinyTozo", "sChinyTozo.png", 2, 16, 32)
+
+    local sMTank = rapi_sprite_brief("sMTank", 1, 14, 16)
 
     local hunter = Survivor.new("hunter")
 
     --all the upgrades are hidden items
         local missiletank = Item.new("missileTank")
-        missiletank:set_sprite(gm.constants.sMissileBox)
-        missiletank:set_tier(5)
+        missiletank:set_sprite(sMTank)
+        missiletank:set_tier(ItemTier.NOTIER)
         missiletank:toggle_loot(false)
-        missiletank.is_hidden = true
         Callback.add(missiletank.on_acquired, function(actor, stack)
+            if actor.class ~= hunter.value then return end
             local skill2 = actor:get_active_skill(Skill.Slot.SECONDARY)
             skill2.stock = skill2.stock + ((Options.experimental[3]) and 2 or 1)
         end)
         RecalculateStats.add(function(actor, api)
+            if actor.class ~= hunter.value then return end
 	        local stack = actor:item_count(missiletank)
             if stack <= 0 then return end
 
@@ -354,61 +413,6 @@ local initialize = function()
         plasmabeam:toggle_loot(false)
         plasmabeam.is_hidden = true
     
-    -- Load the common survivor sprites into a table
-    local sprites = {
-        idle = rapi_sprite("hunter_idle", "sHunterIdle.png", 1, 14, 15),
-        walk = rapi_sprite("hunter_walk", "sHunterRun.png", 4, 12, 24),
-        jump = rapi_sprite("hunter_jump", "sHunterSault.png", 4, 14, 14),
-        jump_peak = rapi_sprite("hunter_jump_peak", "sHunterSault.png", 4, 14, 14),
-        fall = rapi_sprite("hunter_fall", "sHunterSault.png", 4, 14, 14),
-        climb = rapi_sprite("hunter_climb", "sHunterElevator.png", 1, 14, 15),
-        climb_hurt = rapi_sprite("hunter_climb_hurt", "sHunterElevator.png", 1, 14, 18), 
-        death = rapi_sprite("hunter_death", "sHunterDeath.png", 20, 34, 58),
-        decoy = rapi_sprite("hunter_decoy", "sHunterDecoy.png", 1, 17, 20),
-    }
-
-    --spr_half
-    local spr_idle_half = rapi_sprite("hunter_idle_half", "sHunterIdleHalf.png", 1, 14, 15)
-    local spr_walk_half = rapi_sprite("hunter_walk_half", "sHunterRunHalf.png", 4, 12, 24)
-    local spr_jump_half = rapi_sprite("hunter_jump_half", "sHunterJumpHalf.png", 1, 12, 24)
-    local spr_jump_peak_half = rapi_sprite("hunter_jump_peak_half", "sHunterJumpHalf.png", 1, 12, 24)
-    local spr_fall_half = rapi_sprite("hunter_fall_half", "sHunterJumpHalf.png", 1, 12, 24)
-
-    local spr_shoot1_half = rapi_sprite("hunter_shoot1_half", "sHunterShoot1Half.png", 4, 13, 25)
-    
-    --placeholder category, todo organize later
-    local spr_skills = rapi_sprite("sHunterSkills", "sHunterSkills.png", 5, 0, 0)
-    local spr_loadout = rapi_sprite("sSelectHunter", "sSelectHunter.png", 18, 28)
-    local spr_portrait = rapi_sprite("sHunterPortrait", "sHunterPortrait.png", 3)
-    local spr_portrait_small = rapi_sprite("sHunterPortraitSmall", "sHunterPortraitSmall.png")
-    local spr_portrait_cropped = rapi_sprite("sHunterPortraitC", "sHunterPortraitC.png")
-    local spr_palette = rapi_sprite("sHunterPalette", "sHunterPalette.png")
-    local spr_log = rapi_sprite("sPortraitHunter", "sPortraitHunter.png")
-    local spr_flashshift = rapi_sprite("sHunterFlashShift", "sHunterFlashShift.png", 4, 19, 17)
-    local spr_flashshifttrail = rapi_sprite("sHunterFlashShift", "sHunterFlashShift.png", 4, 19, 17)
-    --local spr_morphandbomb = rapi_sprite("hunter_morphandbomb", "sHunterMorphAndBomb.png", 10, 6, 0)
-    local spr_morph = rapi_sprite("sHunterMorph", "sHunterMorph.png", 8, 6, 0)
-    local spr_morph2 = rapi_sprite("sHunterMorph2", "sHunterMorph2.png", 8, 6, 12)
-
-    local spr_beam = rapi_sprite("sHunterBeam", "sHunterBeam.png", 4)
-    local spr_beam_c0000 = rapi_sprite("sHunterBeamC0000", "sHunterBeamC0000.png", 4, 14, 4)
-    local spr_beam_cs000 = rapi_sprite("sHunterBeamCS000", "sHunterBeamCS000.png", 4, 14, 2)
-    local spr_beam_csi00 = rapi_sprite("sHunterBeamCSI00", "sHunterBeamCSI00.png", 4, 14, 2)
-    local spr_beam_csiw0 = rapi_sprite("sHunterBeamCSIW0", "sHunterBeamCSIW0.png", 4, 14, 2)
-    local spr_beam_csiwp = rapi_sprite("sHunterBeamCSIWP", "sHunterBeamCSIWP.png", 4, 14, 2)
-    local spr_beam_0s000 = rapi_sprite("sHunterBeam0S000", "sHunterBeam0S000.png", 4)
-    local spr_beam_0si00 = rapi_sprite("sHunterBeam0SI00", "sHunterBeam0SI00.png", 4)
-    local spr_beam_0siw0 = rapi_sprite("sHunterBeam0SIW0", "sHunterBeam0SIW0.png", 4)
-    local spr_beam_0siwp = rapi_sprite("sHunterBeam0SIWP", "sHunterBeam0SIWP.png", 4)
-    local spr_beam_flare_0000 = rapi_sprite("sSparksHunterChargeFlare", "sSparksHunterChargeFlare.png", 5, 12, 12)
-    local spr_missile = rapi_sprite("sHunterMissile", "sHunterMissile.png", 3, 22)
-    local sPickupMissile = rapi_sprite("sPickupMissile", "sPickupMissile.png", 4, 4, 7)
-    local sPickupEnergy = rapi_sprite("sPickupEnergy", "sPickupEnergy.png", 4, 11, 11)
-    local spr_missile_explosion = gm.constants.sEfMissileExplosion
-    local spr_bomb = rapi_sprite("sHunterBomb", "sHunterBomb.png")
-    local spr_powerbomb = rapi_sprite("sHunterPowerBomb", "sHunterPowerBomb.png")
-    local spr_powerbomb_explosion = rapi_sprite("sHunterPowerBombExplode", "sHunterPowerBombExplode.png", 8, 889, 499)
-    local spr_chinytozo = rapi_sprite("sChinyTozo", "sChinyTozo.png", 2, 16, 32)
     
     -- Colour for the character's skill names on character select
     hunter.primary_color = Color.from_rgb(8, 253, 142)
@@ -496,25 +500,25 @@ local initialize = function()
     obj_beam.obj_depth = 1
 
     --i make you shoot a beam in multiple places so i made it a function
-    local function fireBeam(actorData, actor, spawn_offset, direction, damage, doproc, i)
-        for b = 1, actorData.shots do
-            local beam = obj_beam:create(actor.x + spawn_offset, actor.y - 10 + math.min(actorData.spazer, 1))
+    local function fireBeam(data, actor, spawn_offset, direction, damage, doproc, i)
+        for b = 1, data.shots do
+            local beam = obj_beam:create(actor.x + spawn_offset, actor.y - 10 + math.min(data.spazer, 1))
             local beam_data = Instance.get_data(beam)
             beam.image_speed = 0.25
             beam.image_xscale = direction
             --lots of jank to set the sprite of the beam depending on what kind of beam you're firing
-            if actorData.beamcharged == 1 then
+            if data.beamcharged == 1 then
                 beam.sprite_index = spr_beam_c0000
                 beam.mask_index = beam.sprite_index
-                if actorData.spazer >= 1 then
+                if data.spazer >= 1 then
                     beam.sprite_index = spr_beam_cs000
                     beam.mask_index = beam.sprite_index
-                    if actorData.ice >= 1 then
+                    if data.ice >= 1 then
                         beam.sprite_index = spr_beam_csi00
                         beam.mask_index = beam.sprite_index
-                        if actorData.wave >= 1 then
+                        if data.wave >= 1 then
                             beam.sprite_index = spr_beam_csiw0
-                            if actorData.plasma >= 1 then
+                            if data.plasma >= 1 then
                                 beam.sprite_index = spr_beam_csiwp
                             end
                         end
@@ -530,14 +534,14 @@ local initialize = function()
                 chargeflare.image_xscale = direction
                 chargeflare.image_yscale = 1
                 chargeflare.image_speed = 0.25
-            elseif actorData.spazer == 1 then
+            elseif data.spazer == 1 then
                 beam.sprite_index = spr_beam_0s000
-                if actorData.ice == 1 then
+                if data.ice == 1 then
                     beam.sprite_index = spr_beam_0si00
                     beam.mask_index = beam.sprite_index
-                    if actorData.wave >= 1 then
+                    if data.wave >= 1 then
                         beam.sprite_index = spr_beam_0siw0
-                        if actorData.plasma >= 1 then
+                        if data.plasma >= 1 then
                             beam.sprite_index = spr_beam_0siwp
                         end
                     end
@@ -547,7 +551,7 @@ local initialize = function()
             beam.duration = math.min(actor.level * 10, 170)--like compare it to this variable and destroy it if it has existed too long
             beam_data.shadowclimb = i
             beam_data.parent = actor
-            beam_data.horizontal_velocity = 10 * direction * (1 + 0.5 * actorData.beamcharged)--it should move faster if charged
+            beam_data.horizontal_velocity = 10 * direction * (1 + 0.5 * data.beamcharged)--it should move faster if charged
             if b > 1 then--spazer nerf, main beam still does the most damage
                 beam_data.damage_coefficient = damage / 2
             else
@@ -556,11 +560,11 @@ local initialize = function()
             beam_data.doproc = doproc--damage, doproc, and i get defined in stateHunterZ on_step
             beam_data.canhit = 1
             beam_data.shot = b
-            beam_data.beamcharged = actorData.beamcharged
-            beam_data.spazer = actorData.spazer
-            beam_data.ice = actorData.ice
-            beam_data.wave = actorData.wave
-            beam_data.plasma = actorData.plasma
+            beam_data.beamcharged = data.beamcharged
+            beam_data.spazer = data.spazer
+            beam_data.ice = data.ice
+            beam_data.wave = data.wave
+            beam_data.plasma = data.plasma
         end
     end
 
@@ -1004,6 +1008,31 @@ local initialize = function()
     local obj_missile = Object.new("hunter_missile")
     obj_missile.obj_sprite = spr_missile
     obj_missile.obj_depth = 1
+
+    local function fireMissile(actor, spawn_offset, direction, damage, doproc, i)
+        local missile = obj_missile:create(actor.x + spawn_offset, actor.y - 10)
+        missile.image_speed = 0.25
+        missile.image_xscale = direction
+        missile.lifetime = 0
+        local missile_data = Instance.get_data(missile)
+        missile_data.shadowclimb = i
+        missile_data.parent = actor
+        missile_data.horizontal_velocity = 0
+        missile_data.damage_coefficient = damage
+        missile_data.doproc = doproc
+    end
+
+    Callback.add(Callback.ON_HIT_PROC, function(actor, target, hit_info)
+        if actor.class == hunter.value then return end
+	    local stack = actor:item_count(missiletank)
+        if stack <= 0 then return end
+
+        if Util.chance(stack / 20) or hit_info.attack_info:get_flag(AttackFlag.FORCE_PROC) then
+            local dir = Math.dcos(actor:skill_util_facing_direction())
+            fireMissile(actor, 16 * dir, dir, 3 + math.max(0, (stack - 20) / 10), false, 0)
+            actor:sound_play(gm.constants.wMissileLaunch, 1, 0.8 + math.random() * 0.2)
+        end
+    end)
     
     Callback.add(obj_missile.on_step, function(instance)
         local data = Instance.get_data(instance)
@@ -1011,7 +1040,7 @@ local initialize = function()
         if data.horizontal_velocity < 16
             and data.horizontal_velocity > - 16
         then
-            data.horizontal_velocity = GM.sign(instance.image_xscale) * 16 * ((1.15^instance.lifetime - 1) / (1.125^32 - 1))
+            data.horizontal_velocity = Math.sign(instance.image_xscale) * 16 * ((1.15^instance.lifetime - 1) / (1.125^32 - 1))
         end
         -- Hit the first enemy actor that's been collided with
         local actor_collisions, _ = instance:get_collisions(gm.constants.pActorCollisionBase)
@@ -1019,7 +1048,7 @@ local initialize = function()
             if data.parent:attack_collision_canhit(other_actor) then
                 -- Deal damage
                 if data.parent:is_authority() then
-                    local attack = data.parent:fire_explosion(instance.x, instance.y, 64, 64, data.damage_coefficient, spr_missile_explosion, spr_none)
+                    local attack = data.parent:fire_explosion(instance.x, instance.y, 64, 64, data.damage_coefficient, spr_missile_explosion, spr_none, data.doproc)
                     attack.attack_info.climb = data.shadowclimb * 8
                 end
                 if data.parent:item_count(Item.find("brilliantBehemoth", "ror")) == 0 then
@@ -1034,7 +1063,7 @@ local initialize = function()
         -- Hitting terrain destroys the missile
         if instance:is_colliding(gm.constants.pSolidBulletCollision) then
             if data.parent:is_authority() then
-                local attack = data.parent:fire_explosion(instance.x, instance.y, 64, 64, data.damage_coefficient, spr_missile_explosion, spr_none)
+                local attack = data.parent:fire_explosion(instance.x, instance.y, 64, 64, data.damage_coefficient, spr_missile_explosion, spr_none, data.doproc)
                 attack.attack_info.climb = data.shadowclimb * 8
             end
             if data.parent:item_count(Item.find("brilliantBehemoth", "ror")) == 0 then
@@ -1562,7 +1591,7 @@ local initialize = function()
             --bomb jumping
             if instance:distance_to_point(data.parent.x, data.parent.y + 11) <= 22 and instance.hitowner == 0 then
                 if parentalignx ~= instance.x then
-                    data.parent.pHspeed = data.parent.pHspeed + 2.8 * GM.sign(diffx)
+                    data.parent.pHspeed = data.parent.pHspeed + 2.8 * Math.sign(diffx)
                 end
                 data.parent.pVspeed = -8
                 instance.hitowner = 1
@@ -1614,7 +1643,7 @@ local initialize = function()
             --end
             if instance:distance_to_point(data.parent.x, data.parent.y + 11) <= 11 and instance.hitowner == 0 then
                 if parentalignx ~= instance.x then
-                    data.parent.pHspeed = data.parent.pHspeed + 2.8 * GM.sign(diffx)
+                    data.parent.pHspeed = data.parent.pHspeed + 2.8 * Math.sign(diffx)
                 end
                 data.parent.pVspeed = -8
                 instance.hitowner = 1
@@ -1667,7 +1696,7 @@ local initialize = function()
                         if other_actor.x == instance.x then
                             local damage_direction = 0
                         else
-                            local damage_direction = GM.darccos(GM.sign(other_actor.x - instance.x))
+                            local damage_direction = GM.darccos(Math.sign(other_actor.x - instance.x))
                         end
                         if data.parent:is_authority() then
                             local attack = data.parent:fire_direct(other_actor, data.damage_coefficient / 10, damage_direction, other_actor.x, other_actor.y, spr_none)
@@ -1683,7 +1712,7 @@ local initialize = function()
                         if other_actor.x == instance.x then
                             local damage_direction = 0
                         else
-                            local damage_direction = GM.darccos(GM.sign(other_actor.x - instance.x))
+                            local damage_direction = GM.darccos(Math.sign(other_actor.x - instance.x))
                         end
                         if data.parent:is_authority() then
                             local attack = data.parent:fire_direct(other_actor, data.damage_coefficient / 10, damage_direction, other_actor.x, other_actor.y, spr_none)
@@ -1943,9 +1972,9 @@ local initialize = function()
             else
                 if actor:is_authority() then--this is where the nemmando code goes into play, this is some packet stuff to try to sync the held-down charge
                     if Net.host then
-                        GM.server_message_send(0, 43, actor:get_object_index_self(), actor.m_id, 1, gm.sign(actor.image_xscale))
+                        GM.server_message_send(0, 43, actor:get_object_index_self(), actor.m_id, 1, Math.sign(actor.image_xscale))
                     else
-                        GM.client_message_send(43, 1, gm.sign(actor.image_xscale))
+                        GM.client_message_send(43, 1, Math.sign(actor.image_xscale))
                     end
                 end
                 if actor.image_index2 >= 0 and data.fired == 1 and data.wannacharge >= 10 then
@@ -2006,22 +2035,12 @@ local initialize = function()
         if actor.image_index2 >= 0 and data.fired == 0 then
             data.fired = 1
     
-            local direction = GM.cos(GM.degtorad(actor:skill_util_facing_direction()))
+            local direction = Math.dcos(actor:skill_util_facing_direction())
+            local spawn_offset = 16 * direction
+            local damage = actor:skill_get_damage(hunterX)
             local buff_shadow_clone = Buff.find("shadowClone", "ror")
-            for i=0, actor:buff_count(buff_shadow_clone) do 
-                local spawn_offset = 16 * direction
-                local missile = obj_missile:create(actor.x + spawn_offset, actor.y - 10)
-                missile.image_speed = 0.25
-                missile.image_xscale = direction
-                missile.lifetime = 0
-                local missile_data = Instance.get_data(missile)
-                missile_data.shadowclimb = i
-                missile_data.parent = actor
-                missile_data.horizontal_velocity = 0
-                local damage = actor:skill_get_damage(hunterX)
-                missile_data.damage_coefficient = damage
-
-
+            for i=0, actor:buff_count(buff_shadow_clone) do
+                fireMissile(actor, spawn_offset, direction, damage, true, i)
             end
             actor:sound_play(gm.constants.wMissileLaunch, 1, 0.8 + math.random() * 0.2)
         end
@@ -2484,7 +2503,7 @@ local initialize = function()
     end)
 
     Callback.add(Callback.ON_GAME_END, function()
-        do_chinytozo_spawn = false
+        do_chinytozo_spawn = true
     end)
 
     Callback.add(Callback.ON_STAGE_START, function()

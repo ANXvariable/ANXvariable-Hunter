@@ -49,7 +49,7 @@ return {
     item = {
         missileTank = {
             name = "Missile Tank",
-            pickup = "+1 Missile"
+            pickup = "More missiles"
         }
     },
 
