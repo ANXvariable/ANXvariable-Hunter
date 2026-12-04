@@ -28,7 +28,7 @@ local sHunterFallHalf = rapi_sprite_brief("sHunterJumpHalf", 1, 12, 24)
 local sHunterShoot1Half = rapi_sprite_brief("sHunterShoot1Half", 4, 13, 25)
 
 --UI
-local sHunterSkills = rapi_sprite_brief("sHunterSkills", 5, 0, 0)
+local sHunterSkills = rapi_sprite_brief("sHunterSkills", 6, 0, 0)
 local sSelectHunter = rapi_sprite_brief("sSelectHunter", 18, 28)
 local sHunterPortrait = rapi_sprite_brief("sHunterPortrait", 3)
 local sHunterPortraitSmall = rapi_sprite_brief("sHunterPortraitSmall")
