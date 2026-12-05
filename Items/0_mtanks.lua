@@ -101,13 +101,25 @@ end)
 
 Callback.add(missileTank.on_acquired, function(actor, stack)
     if actor.class ~= Survivor.find("hunter", "hunter").value then return end
-    local skill2 = actor:get_active_skill(Skill.Slot.SECONDARY)
-    skill2.stock = skill2.stock + ((Options.experimental[3]) and 2 or 1)
+    --local skill2 = actor:get_active_skill(Skill.Slot.SECONDARY)
+    --skill2.stock = skill2.stock + ((Options.experimental[3]) and 2 or 1)
+    local missileSkill
+    for i = 0, 2 do
+        local skill = actor:get_default_skill(i)
+        if skill.skill_id == Skill.find("hunterX", "hunter").value then
+            missileSkill = skill
+            break
+        end
+    end
+    if missileSkill then
+        missileSkill:add_stock((Options.experimental[3]) and 2 or 1, true)
+    end
 end)
 
 RecalculateStats.add(function(actor, api)
     if actor.class ~= Survivor.find("hunter", "hunter").value then return end
     local stack = actor:item_count(missileTank)
     if stack <= 0 then return end
+    if actor:get_active_skill(Skill.Slot.SECONDARY).skill_id ~= Skill.find("hunterX", "hunter").value then return end
     api.skill_secondary.max_stock_add(stack * (Options.experimental[3] and 2 or 1))
 end)

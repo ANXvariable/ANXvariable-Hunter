@@ -17,12 +17,24 @@ return {
            description = "Fire an <b>electric tether</c> that <y>pulls you forward</c> and latches onto enemies for <y>200% damage</c>.\nTake care not to <r>overload</c> the beam."
         },
        hunterV = {
-           name = "Morph Bomb",
-           description = "Curl into a ball and lay a <y>small, timed bomb</c> that explodes for <y>300% damage</c>."
+           name = "Morph Ball",
+           description = "Curl into a ball and <y>enable bomb deployment</c>.\n<r>You cannot climb ropes while morphed.</c>"
         },
        hunterVBoosted = {
+           name = "Spider Ball",
+           description = "Curl into a ball and <y>access new abilities</c>."
+        },
+       hunterVZ = {
+           name = "Morph Bomb",
+           description = "Lay down a <y>small, timed bomb</c> that explodes for <y>300% damage</c>."
+        },
+       hunterVX2 = {
            name = "Power Bomb",
-           description = "Curl into a ball and lay a <y>small, timed bomb</c> that explodes for <y>3000% damage</c>."
+           description = "Lay down a <y>small, timed bomb</c> that explodes for <y>3000% damage</c>."
+        },
+        hunterLockedSkill = {
+            name = "???",
+            description = "Your suit is not equipped to process this data."
         }
     },
 
@@ -40,7 +52,7 @@ return {
 	},
 
     interactable = {
-        hunter_chinyTozo = {
+        ChinyTozo = {
             text = "chinytozo...",
             name = "Chiny Tozo"
         }
@@ -49,7 +61,7 @@ return {
     item = {
         missileTank = {
             name = "Missile Tank",
-            pickup = "More missiles"
+            pickup = "More missiles to fire!"
         }
     },
 

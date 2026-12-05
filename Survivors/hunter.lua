@@ -26,9 +26,10 @@ local sHunterJumpPeakHalf = rapi_sprite_brief("sHunterJumpHalf", 1, 12, 24)
 local sHunterFallHalf = rapi_sprite_brief("sHunterJumpHalf", 1, 12, 24)
 
 local sHunterShoot1Half = rapi_sprite_brief("sHunterShoot1Half", 4, 13, 25)
+local sPMaskHalf = rapi_sprite_brief("sPMaskHalf", 1, 6, -1)
 
 --UI
-local sHunterSkills = rapi_sprite_brief("sHunterSkills", 10, 0, 0)
+local sHunterSkills = rapi_sprite_brief("sHunterSkills", 11, 0, 0)
 local sSelectHunter = rapi_sprite_brief("sSelectHunter", 18, 28)
 local sHunterPortrait = rapi_sprite_brief("sHunterPortrait", 3)
 local sHunterPortraitSmall = rapi_sprite_brief("sHunterPortraitSmall")
@@ -73,30 +74,84 @@ hunter.sprite_credits = sprites.idle
 --hunter:set_animations(sprites)
 -- Offset for the Prophet's Cape
 hunter.cape_offset = Array.new({-1, -6, -8, -1})
+hunter:add_skin("power", sHunterPalette, sHunterPalette, sHunterPalette)
+
+-- Grab references to skills. Consider renaming the variables to match your skill names, in case 
+-- you want to switch which skill they're assigned to in future
+local hunterZ = hunter:get_skills(0)[1]
+local hunterX = hunter:get_skills(1)[1]
+local hunterC = hunter:get_skills(2)[1]
+local hunterC2 = Skill.new("hunterC2")
+if Options.experimental[2] then
+    hunter:add_skill(Skill.Slot.UTILITY, hunterC2)
+end
+local hunterV = hunter:get_skills(3)[1]
+local hunterVBoosted = Skill.new("hunterVBoosted")
+local hunterVZ = Skill.new("hunterVZ")
+local hunterVX = Skill.new("hunterVX")
+local hunterVC = Skill.new("hunterVC")
+local hunterLockedSkill = Skill.new("hunterLockedSkill")
 
 Callback.add(hunter.on_init, function(actor)
-    actor.sprite_idle          = sprites.idle
-    actor.sprite_walk          = sprites.walk
-    --actor.sprite_walk_last     = sprites.walk_last
-    actor.sprite_jump          = sprites.jump
-    actor.sprite_jump_peak     = sprites.jump_peak
-    actor.sprite_fall          = sprites.fall
-    actor.sprite_climb         = sprites.climb
-    actor.sprite_death         = sprites.death
-    actor.sprite_decoy         = sprites.decoy
-    --actor.sprite_drone_idle    = sprites.drone_idle
-    --actor.sprite_drone_shoot   = sprites.drone_shoot
-    actor.sprite_climb_hurt    = sprites.climb_hurt
+    local data = Instance.get_data(actor)
+    local main_sprites = {
+        sprite_idle          = sprites.idle,
+        sprite_walk          = sprites.walk,
+        sprite_jump          = sprites.jump,
+        sprite_jump_peak     = sprites.jump_peak,
+        sprite_fall          = sprites.fall,
+        sprite_climb         = sprites.climb,
+        sprite_climb_hurt    = sprites.climb_hurt,
+    }
+    local half_sprites = {
+        sprite_idle_half = Array.new({sprites.idle, sHunterIdleHalf, 0}),
+        sprite_walk_half = Array.new({sprites.walk, sHunterRunHalf, 0}),
+        sprite_jump_half = Array.new({sprites.jump, sHunterJumpHalf, 0}),
+        sprite_jump_peak_half = Array.new({sprites.jump_peak, sHunterJumpPeakHalf, 0}),
+        sprite_fall_half = Array.new({sprites.fall, sHunterFallHalf, 0})
+    }
+    data.hunter_sprites = Util.table_merge(main_sprites, half_sprites)
+    for instance_variable, sprite in pairs(data.hunter_sprites) do
+        actor[instance_variable] = sprite
+    end
+    actor.sprite_death = sprites.death
+    actor.sprite_decoy = sprites.decoy
     actor.sprite_palette = sHunterPalette
 
-    local data = Instance.get_data(actor)
-    actor.shiftedfrom = 0
-    actor.sprite_idle_half = Array.new({sprites.idle, sHunterIdleHalf, 0})
-    actor.sprite_walk_half = Array.new({sprites.walk, sHunterRunHalf, 0})
-    actor.sprite_jump_half = Array.new({sprites.jump, sHunterJumpHalf, 0})
-    actor.sprite_jump_peak_half = Array.new({sprites.jump_peak, sHunterJumpPeakHalf, 0})
-    actor.sprite_fall_half = Array.new({sprites.fall, sHunterFallHalf, 0})
-    actor.sprite_morph_half_anxvariable = Array.new({sHunterMorph2, sHunterMorph2, 0})
+    data.morph = false
+    data.scepter = false
+    data.sprite_morph = Array.new({sHunterMorph, sHunterMorph, 0})
+    data.morph_skills = {
+        [0] = hunterVZ,
+        [1] = hunterVX,
+        [2] = hunterVC
+    }
+    function data.hunter_transition_morph_state(self, _actor)
+        local morph = self.morph
+        for instance_variable, sprite in pairs(self.hunter_sprites) do
+            local sprite_morph = self.sprite_morph
+            if type(sprite) ~= "Array" then sprite_morph = sprite_morph[1] end
+            _actor[instance_variable] = morph and sprite_morph or sprite
+        end
+        if morph then
+            for i = 0, 2 do
+                _actor:add_skill_override(i, data.scepter and self.morph_skills[i] or (i == 0 and self.morph_skills[i] or hunterLockedSkill), 0)
+            end
+        else
+            for i = 0, 2 do
+                _actor:remove_skill_override(i, self.morph_skills[i], 0)
+                _actor:remove_skill_override(i, hunterLockedSkill, 0)
+            end
+        end
+        _actor.mask_index = morph and sPMaskHalf.value or gm.constants.sPMask
+        if self.morph then
+            _actor.can_rope = self.scepter
+        else
+            _actor.can_rope = true
+        end
+        _actor:survivor_util_init_half_sprites()
+        _actor:queue_recalculate_stats()
+    end
 
     data.mtanks = 0
     data.HJB = 0
@@ -109,6 +164,10 @@ Callback.add(hunter.on_init, function(actor)
     data.plasma = 0
 
     data.spacejump_count = 0
+    data.shiftedfrom = 0
+    data.crosscharge = 0
+    data.crosscharge_sound = -1
+    data.storeMySkills = true
 
     actor:survivor_util_init_half_sprites()
     do_chinytozo_spawn = true
@@ -187,7 +246,7 @@ function fireBeam(data, actor, spawn_offset, direction, damage, doproc, i)
                 end
             end
         end
-        beam.lifetime = 0--this tracks how long the beam object has existed, it increments by 1 in oHunterBeam on_step and i use it to do things
+        beam_data.lifetime = 0--this tracks how long the beam object has existed, it increments by 1 in oHunterBeam on_step and i use it to do things
         beam.duration = math.min(actor.level * 10, 170)--like compare it to this variable and destroy it if it has existed too long
         beam_data.shadowclimb = i
         beam_data.parent = actor
@@ -252,6 +311,7 @@ Callback.add(hunter.on_step, function(actor)
     local free = Util.bool(actor.free)
     local usedAllFeathers = actor.jump_count >= actor:item_count(Item.find("hopooFeather", "ror"))
     local climbing = GM.actor_state_is_climb_state(actor.actor_state_current_id)
+    local stunned = actor:alarm_get(7) ~= -1
     local cv = actor.actor_state_current_id == ActorState.find("hunterC").value or actor.actor_state_current_id == ActorState.find("hunterV").value
     --walljumping, i used iceTool's but i tried to make it feel more like walljumping from the survivor's game of origin
     local wallx = 0
@@ -312,6 +372,52 @@ Callback.add(hunter.on_step, function(actor)
         SJfx.sprite_index = gm.constants.sEfJetpack
         SJfx.image_speed = 0.25
         SJfx.image_alpha = 0.75
+    end
+
+    if data.morph then
+        if not stunned and data.scepter then
+            if actor:control("skill2", 0) and data.hunterVX_active then
+                data.crosscharge = data.crosscharge + 1
+                actor:get_active_skill(Skill.Slot.SECONDARY):freeze_cooldown()
+                if data.crosscharge == 70 then
+                    actor:sound_play(gm.constants.wMercenary_Parry_Ready, 1, 1)
+                    data.dopb = true
+                end
+            else
+                gm._mod_sound_stop(data.crosscharge_sound)
+                if data.crosscharge > 0 then
+                    data.crosscharge = 0
+                    data.hunterVX_active = false
+                    if data.dopb then
+                        data.dopb = false
+                        actor:sound_play(gm.constants.wBossLaser1Fire, 0.8, 1)
+                        local buff_shadow_clone = Buff.find("shadowClone", "ror")
+                        for i=0, actor:buff_count(buff_shadow_clone) do
+                            local powerbomb = Object.find("HunterPowerBomb", "hunter"):create(actor.x - 4, actor.y + 3)
+                            powerbomb.hitowner = 0
+                            local powerbomb_data = Instance.get_data(powerbomb)
+                            powerbomb_data.lifetime = 0
+                            powerbomb_data.shadowclimb = i
+                            powerbomb_data.parent = actor
+                            local damage = actor:skill_get_damage(hunterVBoosted)
+                            powerbomb_data.damage_coefficient = damage
+                            powerbomb_data.fired = 0
+                        end
+                    else
+                        actor:sound_play(gm.constants.wPlayer_TakeDamage, 0.75, 1.5)
+                        local buff_shadow_clone = Buff.find("shadowClone", "ror")
+                        for i=0, actor:buff_count(buff_shadow_clone) do
+                            local crossbomb = Object.find("HunterCrossBomb", "hunter"):create(actor.x - 4, actor.y + 3)
+                            crossbomb.hitowner = 0
+                            local crossbomb_data = Instance.get_data(crossbomb)
+                            crossbomb_data.parent = actor
+                            local damage = actor:skill_get_damage(hunterVZ)
+                            crossbomb_data.damage_coefficient = damage
+                        end
+                    end
+                end
+            end
+        end
     end
 
     --Various powerups granted on-level
@@ -534,7 +640,7 @@ Callback.add(oHunterBeam.on_step, function(instance)
     local slow2 = Buff.find("slow2", "ror")
     local snare = Buff.find("snare", "ror")
     instance.x = instance.x + data.horizontal_velocity + data.parent.pHspeed--my beam inherits the momentum of its creator in real-time
-    if instance.lifetime < 3 and not Util.bool(data.wave) then--this is to reposition extra beams from the spazer upgrade
+    if data.lifetime < 3 and not Util.bool(data.wave) then--this is to reposition extra beams from the spazer upgrade
         if data.shot == 2 then
             instance.y = instance.y - 3
         end
@@ -544,10 +650,10 @@ Callback.add(oHunterBeam.on_step, function(instance)
     end
     if Util.bool(data.wave) and Util.bool(data.spazer) then--wave shots move... in a wave
         if data.shot == 2 then
-            instance.y = instance.y - GM.cos(instance.lifetime / 10)
+            instance.y = instance.y - GM.cos(data.lifetime / 10)
         end
         if data.shot == 3 then
-            instance.y = instance.y + GM.cos(instance.lifetime / 10)
+            instance.y = instance.y + GM.cos(data.lifetime / 10)
         end
     end
     -- Hit the first enemy actor that's been collided with
@@ -612,15 +718,15 @@ Callback.add(oHunterBeam.on_step, function(instance)
         return
     end
     -- The beam cannot exist for too long
-    if (Options.offscr_destroy) and gm._mod_net_isOnline() and not actor:is_authority() and instance.lifetime >= 20 then
+    if (Options.offscr_destroy) and gm._mod_net_isOnline() and not actor:is_authority() and data.lifetime >= 20 then
         instance:destroy()
         return
     end
-    if instance.lifetime >= 20 + (instance.duration) then
+    if data.lifetime >= 20 + (instance.duration) then
         instance:destroy()
         return
     end
-    instance.lifetime = instance.lifetime + 1--lifetime tracks how long the beam has existed, duration is set by the creator
+    data.lifetime = data.lifetime + 1--lifetime tracks how long the beam has existed, duration is set by the creator
 end)
 
 local oHunterPickup = Object.new("HunterPickup")
@@ -700,9 +806,18 @@ local function grant_pickup(instance, data, actor)
             end
         end,
         [Hunter.Pickup.MISSILE] = function()
-            local skill2 = actor:get_active_skill(Skill.Slot.SECONDARY)
-            skill2:add_stock(data.amount, false)
-            instance:sound_play(gm.constants.wAmethyst, 0.6, 2)
+            local missileSkill
+            for i = 0, 2 do
+                local skill = actor:get_default_skill(i)
+                if skill.skill_id == Skill.find("hunterX", "hunter").value then
+                    missileSkill = skill
+                    break
+                end
+            end
+            if missileSkill then
+                missileSkill:add_stock(data.amount, false)
+                instance:sound_play(gm.constants.wAmethyst, 0.6, 2)
+            end
         end,
         ["default"] = function()
             instance:sound_play(gm.constants.wError, 1, 1)
@@ -754,9 +869,11 @@ Callback.add(oHunterPickup.on_step, function(instance)
             return
         else
             for _, actor in ipairs(instance:get_collisions(gm.constants.oP)) do
-                grant_pickup(instance, data, actor)
-                instance:destroy()
-                return
+                if actor.class == hunter.value then
+                    grant_pickup(instance, data, actor)
+                    instance:destroy()
+                    return
+                end
             end
         end
         if data.lifetime + 600 < data.spawned then
@@ -786,7 +903,7 @@ Callback.add(Callback.ON_KILL_PROC, function(victim, killer)
         local hd = oHunterPickup:create(victim.x, victim.y)
         local pickup_type
         local hp_percent = killer.hp / killer.maxhp
-        local skill2 = killer:get_active_skill(Skill.Slot.SECONDARY)
+        local skill2 = killer:get_default_skill(Skill.Slot.SECONDARY)
         local m_percent = skill2.stock / skill2.max_stock
         local weights = {}
         local do_edrops = Options.experimental[4] and hp_percent < 1
@@ -853,7 +970,7 @@ Callback.add(Callback.ON_DIRECTOR_POPULATE_SPAWN_ARRAYS, function()
     if not Options.experimental[3] then return end
     for _, actor in ipairs(Instance.find_all(gm.constants.oP)) do
         if actor.class == hunter.value then
-            local skill2 = actor:get_active_skill(Skill.Slot.SECONDARY)
+            local skill2 = actor:get_default_skill(Skill.Slot.SECONDARY)
             mstock[actor.id] = skill2.stock
         end
     end
@@ -863,7 +980,7 @@ Callback.add(Callback.ON_STAGE_START, function()
     if not Options.experimental[3] then return end
     for _, actor in ipairs(Instance.find_all(gm.constants.oP)) do
         if actor.class == hunter.value then
-            local skill2 = actor:get_active_skill(Skill.Slot.SECONDARY)
+            local skill2 = actor:get_default_skill(Skill.Slot.SECONDARY)
             local id = actor.id
             if mstock[id] then
                 skill2.stock = mstock[id]
@@ -1003,7 +1120,7 @@ Callback.add(oGrapplePoint.on_step, function(instance)
             data.hittime = Global._current_frame
             if actor:is_authority() then
                 for i=0, actor:buff_count(Buff.find("shadowClone", "ror")) do
-                    local attack = actor:fire_explosion(instance.x, instance.y, 56, 40, Skill.find("hunterC2").damage)
+                    local attack = actor:fire_explosion(instance.x, instance.y, 56, 40, hunterC2.damage)
                     attack.attack_info.climb = i * 8
                 end
             end
@@ -1096,51 +1213,130 @@ Callback.add(oGrapplePoint.on_draw, function(instance)
     end
 end)
 
+local function hunter_bomb_boost(self)
+    local alignx = self.x + 4
+    for _, actor in ipairs(Instance.find_all(gm.constants.oP)) do
+        if Math.distance(self.x, self.y, actor.x, actor.y + 11) <= 22 then
+            if alignx ~= actor.x then
+                actor.pHspeed = actor.pHspeed + 2.8 * Math.sign(actor.x - alignx)
+            end
+            actor.pVspeed = -8
+        end
+    end
+end
+
 local oHunterBomb = Object.new("HunterBomb")
-oHunterBomb.obj_sprite = sHunterBomb
-oHunterBomb.obj_depth = -501
+oHunterBomb:set_sprite(sHunterBomb)
+oHunterBomb:set_depth(-501)
 Callback.add(oHunterBomb.on_step, function(instance)
     local data = Instance.get_data(instance)
+    local actor = data.parent
     -- Fuse
-    if instance.lifetime >= 30 then
-        local parentalignx = data.parent.x - 4
+    if data.lifetime >= 30 then
+        local parentalignx = actor.x - 4
         local diffx = parentalignx - instance.x
         --bomb jumping
-        if instance:distance_to_point(data.parent.x, data.parent.y + 11) <= 22 and instance.hitowner == 0 then
+        if instance:distance_to_point(actor.x, actor.y + 11) <= 22 and instance.hitowner == 0 then
             if parentalignx ~= instance.x then
-                data.parent.pHspeed = data.parent.pHspeed + 2.8 * Math.sign(diffx)
+                actor.pHspeed = actor.pHspeed + 2.8 * Math.sign(diffx)
             end
-            data.parent.pVspeed = -8
+            actor.pVspeed = -8
             instance.hitowner = 1
         end
         if data.fired == 0 then
-            if data.parent:is_authority() then
-                local attack = data.parent:fire_explosion(instance.x, instance.y, 64, 64, data.damage_coefficient, sEfMissileExplosion, spr_none)
+            if actor:is_authority() then
+                local attack = actor:fire_explosion(instance.x, instance.y, 64, 64, data.damage_coefficient, gm.constants.sEfMissileExplosion, spr_none)
                 attack.attack_info.climb = data.shadowclimb * 8
             end
-            if data.parent:item_count(Item.find("brilliantBehemoth", "ror")) == 0 then
+            if actor:item_count(Item.find("brilliantBehemoth", "ror")) == 0 then
                 --to make sure it doesn't play the sound twice
                 instance:sound_play(gm.constants.wExplosiveShot, 0.8, 1)
             end
             instance.image_alpha = 0
             --return stocks to the user after exploding
-            local skill4 = data.parent:get_active_skill(3)
-            if data.shadowclimb < 1 then
-                skill4.stock = skill4.stock + 1
+            local bombskill
+            for i = 0, 2 do
+                local skill = actor:get_active_skill(i)
+                if skill.skill_id == hunterVZ.value then
+                    bombskill = skill
+                    break
+                end
+            end
+            if bombskill and data.shadowclimb < 1 then
+                bombskill:add_stock(1)
             end
             data.fired = 1
         end
     end
-    if instance.lifetime >= 32 then
+    if data.lifetime >= 32 then
         instance:destroy()
         return
     end
-    instance.lifetime = instance.lifetime + 1
+    data.lifetime = data.lifetime + 1
+end)
+
+local oHunterCrossBomb = Object.new("HunterCrossBomb")
+oHunterCrossBomb:set_sprite(sHunterBomb)
+oHunterCrossBomb:set_depth(-501)
+Callback.add(oHunterCrossBomb.on_create, function(instance)
+    local data = Instance.get_data(instance)
+    instance.image_blend = Color.from_rgb(8, 253, 142)
+    data.parent = -4
+    data.shadowclimb = 0
+    data.fired = 0
+    data.damage_coefficient = 3
+    data.lifetime = 0
+    data.bombs = 3
+    data.direction_radians = 0
+end)
+
+Callback.add(oHunterCrossBomb.on_step, function(instance)
+    local data = Instance.get_data(instance)
+    local actor = data.parent
+    -- Fuse
+    if data.lifetime >= 30 then
+        --bomb jumping
+        hunter_bomb_boost(instance)
+        if data.fired == 0 then
+            if actor:is_authority() then
+                local attack = actor:fire_explosion(instance.x, instance.y, 64, 64, data.damage_coefficient, gm.constants.sEfMissileExplosion, spr_none)
+                attack.attack_info.climb = data.shadowclimb * 8
+            end
+            if actor:item_count(Item.find("brilliantBehemoth", "ror")) == 0 then
+                --to make sure it doesn't play the sound twice
+                instance:sound_play(gm.constants.wExplosiveShot, 0.8, 1)
+            end
+            local spawn_offset = 40
+            if data.bombs > 0 then
+                for i = 0, 3 do
+                    local theta = data.bombs == 3 and (math.pi / 2) * i or data.direction_radians
+                    local x = (spawn_offset * math.cos(theta)) + instance.x
+                    local y = (spawn_offset * math.sin(theta)) + instance.y
+                    local crossbomb = oHunterCrossBomb:create(x, y)
+                    local crossbomb_data = Instance.get_data(crossbomb)
+                    crossbomb_data.parent = actor
+                    crossbomb_data.shadowclimb = data.shadowclimb
+                    crossbomb_data.damage_coefficient = data.damage_coefficient
+                    crossbomb_data.lifetime = 25
+                    crossbomb_data.bombs = data.bombs - 1
+                    crossbomb_data.direction_radians = theta
+                    if data.bombs ~= 3 then break end
+                end
+            end
+            instance.image_alpha = 0
+            data.fired = 1
+        end
+    end
+    if data.lifetime >= 32 then
+        instance:destroy()
+        return
+    end
+    data.lifetime = data.lifetime + 1
 end)
 
 local oHunterPowerBomb = Object.new("HunterPowerBomb")
-oHunterPowerBomb.obj_sprite = sHunterPowerBomb
-oHunterPowerBomb.obj_depth = -501
+oHunterPowerBomb:set_sprite(sHunterPowerBomb)
+oHunterPowerBomb:set_depth(-501)
 
 local oHunterPowerBombExplode = Object.new("HunterPowerBombExplode")
 oHunterPowerBombExplode.obj_sprite = sHunterPowerBombExplode
@@ -1148,7 +1344,7 @@ oHunterPowerBombExplode.obj_depth = -501
 Callback.add(oHunterPowerBomb.on_step, function(instance)
     local data = Instance.get_data(instance)
     -- Fuse
-    if instance.lifetime >= 70 then
+    if data.lifetime >= 70 then
         local parentalignx = data.parent.x - 4
         local diffx = parentalignx - instance.x
         --if instance.hitowner == 0 then
@@ -1163,12 +1359,12 @@ Callback.add(oHunterPowerBomb.on_step, function(instance)
         end
         if data.fired == 0 then
             local powerbombex = oHunterPowerBombExplode:create(instance.x + 4, instance.y + 4)
-            powerbombex.lifetime = 0
             powerbombex.image_xscale = 0
             powerbombex.image_yscale = 0
             powerbombex.image_alpha = 0.8
             powerbombex.image_speed = 0.25
             local powerbombex_data = Instance.get_data(powerbombex)
+            powerbombex_data.lifetime = 0
             powerbombex_data.shadowclimb = data.shadowclimb
             powerbombex_data.parent = data.parent
             local damage = data.damage_coefficient
@@ -1178,11 +1374,11 @@ Callback.add(oHunterPowerBomb.on_step, function(instance)
             data.fired = 1
         end
     end
-    if instance.lifetime >= 72 then
+    if data.lifetime >= 72 then
         instance:destroy()
         return
     end
-    instance.lifetime = instance.lifetime + 1
+    data.lifetime = data.lifetime + 1
 end)
 --i have a custom object to handle the slowly expanding explosion
 Callback.add(oHunterPowerBombExplode.on_step, function(instance)
@@ -1194,7 +1390,7 @@ Callback.add(oHunterPowerBombExplode.on_step, function(instance)
         if instance.image_index >= 4 then
             instance.image_index = 3
         end
-        if math.fmod(instance.lifetime, 5) == 0 then
+        if math.fmod(data.lifetime, 5) == 0 then
             if data.parent:is_authority() then
                 local attack = data.parent:fire_explosion(instance.x, instance.y,  1366 * instance.image_xscale, 768 * instance.image_yscale, 0, spr_none, spr_none)
                 attack.attack_info.climb = data.shadowclimb * 8
@@ -1239,28 +1435,20 @@ Callback.add(oHunterPowerBombExplode.on_step, function(instance)
         instance:destroy()
         return
     end
-    instance.lifetime = instance.lifetime + 1
+    data.lifetime = data.lifetime + 1
 end)
 
--- Grab references to skills. Consider renaming the variables to match your skill names, in case 
--- you want to switch which skill they're assigned to in future.
-local hunterZ = hunter:get_skills(0)[1]
-local hunterX = hunter:get_skills(1)[1]
-local hunterC = hunter:get_skills(2)[1]
-local hunterC2 = Skill.new("hunterC2")
-if Options.experimental[2] then
-    hunter:add_skill(Skill.Slot.UTILITY, hunterC2)
-end
-local hunterV = hunter:get_skills(3)[1]
-local hunterVBoosted = Skill.new("hunterVBoosted")
 hunterV.upgrade_skill = hunterVBoosted.value
 -- Set the animations for each skill
 hunterZ.animation = sprites.walk
 hunterX.animation = sprites.walk
 hunterC.animation = sHunterFlashShift
 hunterC2.animation = sprites.walk
-hunterV.animation = sHunterMorph
-hunterVBoosted.animation = sHunterMorph
+hunterV.animation = sprites.jump
+hunterVBoosted.animation = sprites.jump
+hunterVZ.animation = sHunterMorph
+hunterVX.animation = sHunterMorph
+hunterVC.animation = sHunterMorph
 
 -- Set the icons for each skill, specifying the icon spritesheet and the specific subimage
 hunterZ.sprite = sHunterSkills
@@ -1275,6 +1463,14 @@ hunterV.sprite = sHunterSkills
 hunterV.subimage = 3
 hunterVBoosted.sprite = sHunterSkills
 hunterVBoosted.subimage = 4
+hunterVZ.sprite = sHunterSkills
+hunterVZ.subimage = 5
+hunterVX.sprite = sHunterSkills
+hunterVX.subimage = 8
+hunterVC.sprite = sHunterSkills
+hunterVC.subimage = 7
+hunterLockedSkill.sprite = sHunterSkills
+hunterLockedSkill.subimage = 10
 
 -- Set the damage coefficient and cooldown for each skill. A damage coefficient of 100% is equal
 -- to 1.0, 150% to 1.5, 200% to 2.0, and so on. Cooldowns are specified in frames, so multiply by
@@ -1296,26 +1492,25 @@ hunterX.start_with_stock = true
 hunterC.damage = 0
 hunterC.cooldown = 240
 hunterC.max_stock = 2
-hunterC.start_with_stock = 2
+hunterC.start_with_stock = true
 hunterC.is_utility = true
 hunterC2.damage = 2
 hunterC2.cooldown = 180
 hunterC2.require_key_press = true
 hunterC2.is_utility = true
 hunterC2.disable_aim_stall = true
-hunterV.damage = 1.5
-hunterV.cooldown = 0
-hunterV.is_primary = true
-hunterV.max_stock = 3
-hunterV.start_with_stock = 3
-hunterV.auto_restock = false
-hunterV.require_key_press = true
-hunterV.required_interrupt_priority = ActorState.InterruptPriority.SKILL
-hunterVBoosted.damage = 30.0
-hunterVBoosted.cooldown = 900
-hunterVBoosted.require_key_press = true
-hunterVBoosted.required_interrupt_priority = ActorState.InterruptPriority.SKILL
--- Again consider renaming these variables after the ability itself
+hunterV.cooldown = 30
+hunterV.is_utility = true
+hunterVZ.damage = 1.5
+hunterVZ.cooldown = 0
+hunterVZ.is_primary = true
+hunterVZ.max_stock = 3
+hunterVZ.start_with_stock = true
+hunterVZ.auto_restock = false
+hunterVZ.require_key_press = true
+hunterVBoosted.cooldown = 30
+
+-- actor states
 local stateHunterZ = ActorState.new(hunterZ.identifier)
 local stateHunterX = ActorState.new(hunterX.identifier)
 local stateHunterC = ActorState.new(hunterC.identifier)
@@ -1323,7 +1518,6 @@ stateHunterC.activity_flags = ActorState.ActivityFlag.ALLOW_ROPE_CANCEL
 local stateHunterC2Fire = ActorState.new("stateHunterC2Fire")
 local stateHunterC2Swing = ActorState.new("stateHunterC2Swing")
 local stateHunterV = ActorState.new(hunterV.identifier)
-local stateHunterVBoosted = ActorState.new(hunterVBoosted.identifier)
 
 -- Register callbacks that switch states when skills are activated
 Callback.add(hunterZ.on_activate, function(actor, skill, slot)
@@ -1346,18 +1540,71 @@ Callback.add(hunterC2.on_activate, function(actor, skill, slot)
 end)
 
 Callback.add(hunterV.on_activate, function(actor, skill, slot)
+    local data = Instance.get_data(actor)
+    data.scepter = false
     actor:set_state(stateHunterV)
 end)
 
+Callback.add(hunterV.on_step, function(actor, skill, slot)
+    if not Instance.get_data(actor).morph then return end
+    if actor:item_count(hijump) == 0 then
+        actor.moveUp = 0
+        actor.moveUp_buffered = 0
+    end
+end)
+
 Callback.add(hunterVBoosted.on_activate, function(actor, skill, slot)
-    actor:set_state(stateHunterVBoosted)
+    local data = Instance.get_data(actor)
+    data.scepter = true
+    actor:set_state(stateHunterV)
+end)
+
+Callback.add(hunterVBoosted.on_step, function(actor, skill, slot)
+    if not Instance.get_data(actor).morph then return end
+    if actor:item_count(hijump) == 0 then
+        actor.moveUp = 0
+        actor.moveUp_buffered = 0
+    end
+end)
+
+Callback.add(hunterVZ.on_activate, function(actor, skill, slot)
+    actor:sound_play(gm.constants.wPlayer_TakeDamage, 0.75, 1.5)
+    local buff_shadow_clone = Buff.find("shadowClone", "ror")
+    for i=0, actor:buff_count(buff_shadow_clone) do
+        local bomb = oHunterBomb:create(actor.x - 4, actor.y + 3)
+        bomb.hitowner = 0
+        local bomb_data = Instance.get_data(bomb)
+        bomb_data.lifetime = 0
+        bomb_data.shadowclimb = i
+        bomb_data.parent = actor
+        local damage = actor:skill_get_damage(hunterV)
+        bomb_data.damage_coefficient = damage
+        bomb_data.fired = 0
+    end
+end)
+
+Callback.add(hunterVX.on_activate, function(actor, skill, slot)
+    local data = Instance.get_data(actor)
+    data.crosscharge = 1
+    data.hunterVX_active = true
+    if actor:is_authority() then
+        data.crosscharge_sound = actor:sound_play(gm.constants.wCutsceneAlarm, 0.2, 0.97)
+    end
+end)
+
+Callback.add(hunterVZ.on_can_activate, function(actor, skill, slot)
+    return actor.visible or 0
+end)
+
+Callback.add(hunterLockedSkill.on_can_activate, function(actor, skill, slot)
+    return 0
 end)
 
 -- Executed when stateHunterZ is entered
-Callback.add(stateHunterZ.on_enter, function(actor, data)
+Callback.add(stateHunterZ.on_enter, function(actor, data_table)
     actor:skill_util_strafe_init()
     actor:skill_util_strafe_turn_init()
-    local actorData = Instance.get_data(actor)
+    local data = Instance.get_data(actor)
     local played_sounds = {
         snd_charge = 0
     }
@@ -1367,25 +1614,25 @@ Callback.add(stateHunterZ.on_enter, function(actor, data)
         -- Our flag to prevent firing more than once per attack
         data.fired = 0
         data.charge = 0--how long we've been charging, this will scale with attack speed
-        actorData.beamcharged = 0--if the beam is fully charged or not
+        data.beamcharged = 0--if the beam is fully charged or not
         data.released = 0--a variable to stop you from staying in the state if you release-and-press before the state ends
         data.wannacharge = 0--how long you've held the button to start charging. this is essentially a "charge delay" and will not scale with speed
         for i in pairs(played_sounds) do
             played_sounds[i] = 0
         end
-        actorData.sound_has_played = played_sounds
+        data.sound_has_played = played_sounds
     --end
     data.lifetime = 0
 end)
 
 -- Executed every game tick during this state
-Callback.add(stateHunterZ.on_step, function(actor, data)
+Callback.add(stateHunterZ.on_step, function(actor, data_table)
     actor.sprite_index2 = sHunterShoot1Half
     -- index2 is needed for strafe sprites to work
     actor:skill_util_strafe_update(0.25 * actor.attack_speed, 1.0) -- 0.25 means 4 ticks per frame at base attack speed
     actor:skill_util_step_strafe_sprites()
     actor:skill_util_strafe_turn_update()
-    local actorData = Instance.get_data(actor)
+    local data = Instance.get_data(actor)
     local release = false
     if Util.bool(actor.is_local) then
         release = not GM.SO.control(actor, nil, "skill1", 0)
@@ -1397,14 +1644,14 @@ Callback.add(stateHunterZ.on_step, function(actor, data)
     local buff_shadow_clone = Buff.find("shadowClone", "ror")
     local spawn_offset = 5 * direction
     local doproc = true--i stick this into the "can_proc" arg for fire_direct
-    actorData.shots = 1
-    if actorData.spazer > 0 then
-        actorData.shots = 3
+    data.shots = 1
+    if data.spazer > 0 then
+        data.shots = 3
     end
-    if actorData.ice > 0 then
+    if data.ice > 0 then
         damage = damage * 1.25
     end
-    if actorData.wave > 0 then
+    if data.wave > 0 then
         damage = damage * 1.25
     end
     if actor.local_aim_dir ~= 0 then
@@ -1418,7 +1665,7 @@ Callback.add(stateHunterZ.on_step, function(actor, data)
                 doproc = false
             end
                 for i=0, actor:buff_count(buff_shadow_clone) do
-                    fireBeam(actorData, actor, spawn_offset, direction, damage, doproc, i)
+                    fireBeam(data, actor, spawn_offset, direction, damage, doproc, i)
                 end
             actor:sound_play(gm.constants.wGuardDeathOLD, 0.4, 2 + math.random() * 0.1)
         end
@@ -1430,13 +1677,13 @@ Callback.add(stateHunterZ.on_step, function(actor, data)
             if data.wannacharge >= 10 then--the charge delay is 10 frames
                 if data.charge < 50 then--the charge windup is 50 frames at base attack speed
                     data.charge = data.charge + 1 + ((actor.attack_speed - 1) * 2.5)
-                    if actorData.sound_has_played["snd_charge"] == 0 then--play a sound and stop it from playing every frame. it's a table because i was planning on adding more
+                    if data.sound_has_played["snd_charge"] == 0 then--play a sound and stop it from playing every frame. it's a table because i was planning on adding more
                         local chargeinitsfx = actor:sound_play(gm.constants.wLoader_BulletPunch_Start, 1, math.max(0, 1 + ((actor.attack_speed - 1) * 2) - 0.24))
-                        actorData.sound_has_played["snd_charge"] = 1
+                        data.sound_has_played["snd_charge"] = 1
                     end
                 else--once you finish the 50 frame windup
-                    if actorData.beamcharged == 0 then
-                        actorData.beamcharged = 1
+                    if data.beamcharged == 0 then
+                        data.beamcharged = 1
                         actor:sound_play(gm.constants.wSpiderSpawn, 1, 0.9)
                         actor:sound_play(gm.constants.wSpiderHit, 1, 0.9)
                         if actor:is_authority() then
@@ -1447,7 +1694,7 @@ Callback.add(stateHunterZ.on_step, function(actor, data)
                         sparks.depth = actor.depth - 2
                         sparks.image_blend = Color.YELLOW
                     end
-                    if actorData.beamcharged == 1 then--this should probably just say else, i want you to flash while charging
+                    if data.beamcharged == 1 then--this should probably just say else, i want you to flash while charging
                         if math.fmod(data.wannacharge, 6) == 0 then
                             local chargeflash = GM.instance_create(actor.x, actor.y, gm.constants.oEfFlash)
 		                    chargeflash.parent = actor
@@ -1481,14 +1728,14 @@ Callback.add(stateHunterZ.on_step, function(actor, data)
             end
             if actor.image_index2 >= 0 and data.fired == 1 and data.wannacharge >= 10 then
                 data.fired = 2--since i'm firing a second beam
-                if actorData.beamcharged == 1 then
+                if data.beamcharged == 1 then
                     damage = damage * 5
                 end
                 if actor:skill_util_update_heaven_cracker(actor, damage) then
                     doproc = false
                 end
                     for i=0, actor:buff_count(buff_shadow_clone) do 
-                        fireBeam(actorData, actor, spawn_offset, direction, damage, doproc, i)
+                        fireBeam(data, actor, spawn_offset, direction, damage, doproc, i)
                     end
                 actor:sound_play(gm.constants.wGuardDeathOLD, 0.4, 1.5 + math.random() * 0.1)
                 data.released = 1
@@ -1507,7 +1754,8 @@ Callback.add(stateHunterZ.on_step, function(actor, data)
     actor:skill_util_exit_state_on_anim_end()
 end)
 
-Callback.add(stateHunterZ.on_exit, function(actor, data)
+Callback.add(stateHunterZ.on_exit, function(actor, data_table)
+    local data = Instance.get_data(actor)
     actor:skill_util_strafe_exit()
     data.lifetime = 0
     --if actor:is_authority() and GM._mod_sound_isPlaying(snd_chargeloop) then
@@ -1516,7 +1764,8 @@ Callback.add(stateHunterZ.on_exit, function(actor, data)
 end)
 
 -- Executed when stateHunterX is entered
-Callback.add(stateHunterX.on_enter, function(actor, data)
+Callback.add(stateHunterX.on_enter, function(actor, data_table)
+    local data = Instance.get_data(actor)
     actor:skill_util_strafe_init()
     actor:skill_util_strafe_turn_init()
     actor.image_index2 = 0 -- Make sure our animation starts on its first frame
@@ -1527,7 +1776,8 @@ Callback.add(stateHunterX.on_enter, function(actor, data)
 end)
 
 -- Executed every game tick during this state
-Callback.add(stateHunterX.on_step, function(actor, data)
+Callback.add(stateHunterX.on_step, function(actor, data_table)
+    local data = Instance.get_data(actor)
     actor.sprite_index2 = sHunterShoot1Half
     -- index2 is needed for strafe sprites to work    
     actor:skill_util_strafe_update(0.25 * actor.attack_speed, 1.0) -- 0.25 means 4 ticks per frame at base attack speed
@@ -1551,16 +1801,17 @@ Callback.add(stateHunterX.on_step, function(actor, data)
     actor:skill_util_exit_state_on_anim_end()
 end)
 
-Callback.add(stateHunterX.on_exit, function(actor, data)
+Callback.add(stateHunterX.on_exit, function(actor, data_table)
     actor:skill_util_strafe_exit()
 end)
 
 -- Executed when stateHunterC is entered
-Callback.add(stateHunterC.on_enter, function(actor, data)
+Callback.add(stateHunterC.on_enter, function(actor, data_table)
+    local data = Instance.get_data(actor)
     actor.image_index = 0 -- Make sure our animation starts on its first frame
     -- From here we can setup custom data that we might want to refer back to in on_step
     actor:sound_play(gm.constants.wHuntressShoot3, 1, 0.8 + math.random() * 0.2)
-    actor.shiftedfrom = actor.y
+    data.shiftedfrom = actor.y
     local circle = GM.instance_create(actor.x, actor.y, gm.constants.oEfCircle)
     circle.parent = actor
     circle.radius = 20
@@ -1578,7 +1829,8 @@ Callback.add(stateHunterC.on_enter, function(actor, data)
 end)
 
 -- Executed every game tick during this state
-Callback.add(stateHunterC.on_step, function(actor, data)
+Callback.add(stateHunterC.on_step, function(actor, data_table)
+    local data = Instance.get_data(actor)
     actor:skill_util_fix_hspeed()
     -- Set the animation and animation speed. This speed will automatically have the survivor's 
     -- attack speed bonuses applied (e.g. from Soldier's Syringe)
@@ -1597,7 +1849,7 @@ Callback.add(stateHunterC.on_step, function(actor, data)
     end
     actor.pHspeed = direction * actor.pHmax * 6 * (math.min(actor.attack_speed, 3))
     actor.pVspeed = 0
-    actor.y = actor.shiftedfrom
+    actor.y = data.shiftedfrom
     local trail = GM.instance_create(actor.x, actor.y, gm.constants.oEfTrail)
     trail.sprite_index = sHunterFlashShift
     trail.image_index = actor.image_index - 1
@@ -1609,7 +1861,8 @@ Callback.add(stateHunterC.on_step, function(actor, data)
     actor:skill_util_exit_state_on_anim_end()
 end)
 
-Callback.add(stateHunterC.on_exit, function(actor, data)
+Callback.add(stateHunterC.on_exit, function(actor, data_table)
+    local data = Instance.get_data(actor)
     actor.pHspeed = 0
     data.direction = nil
 end)
@@ -1742,157 +1995,21 @@ Callback.add(stateHunterC2Swing.on_exit, function(actor, data_table)
 end)
 
 -- Executed when stateHunterV is entered
-Callback.add(stateHunterV.on_enter, function(actor, data)
-    local actorData = Instance.get_data(actor)
-    actorData.sprite_idle_half_prev = actor.sprite_idle_half
-    actorData.sprite_walk_half_prev = actor.sprite_walk_half
-    actorData.sprite_jump_half_prev = actor.sprite_jump_half
-    actorData.sprite_jump_peak_half_prev = actor.sprite_jump_peak_half
-    actorData.sprite_fall_half_prev = actor.sprite_fall_half
-    actor.sprite_idle_half = actor.sprite_morph_half_anxvariable
-    actor.sprite_walk_half = actor.sprite_morph_half_anxvariable
-    actor.sprite_jump_half = actor.sprite_morph_half_anxvariable
-    actor.sprite_jump_peak_half = actor.sprite_morph_half_anxvariable
-    actor.sprite_fall_half = actor.sprite_morph_half_anxvariable
-    actor:survivor_util_init_half_sprites()
-    actor:skill_util_strafe_init()
-    actor:skill_util_strafe_turn_init()
-    actor.image_index2 = 0 -- Make sure our animation starts on its first frame
-    -- index2 is needed for strafe sprites to work. From here we can setup custom data that we might want to refer back to in on_step
-    actor.image_yscale = 0.5
-    actor.y = actor.y + 6
-    -- Our flag to prevent firing more than once per attack
-    data.fired = 0
+Callback.add(stateHunterV.on_enter, function(actor, data_table)
+    local data = Instance.get_data(actor)
+    actor:actor_animation_set(hunterV.animation, 1, false)
+    actor.image_index = 0 -- Make sure our animation starts on its first frame
+    if not data.morph then 
+        actor:sound_play(gm.constants.wCommandoRoll, 0.75, 1.5)
+    end
 end)
 
--- Executed every game tick during this state
-Callback.add(stateHunterV.on_step, function(actor, data)
-    actor.sprite_index2 = sHunterMorph2
-    -- index2 is needed for strafe sprites to work
-    actor:skill_util_strafe_update(0.25 * actor.attack_speed, 1.0) -- 0.25 means 4 ticks per frame at base attack speed
-    actor:skill_util_step_strafe_sprites()
-    actor:skill_util_strafe_turn_update()
-    if actor.image_index2 >= 1 and data.fired == 0 then
-        data.fired = 1
-        actor:sound_play(gm.constants.wPlayer_TakeDamage, 0.75, 1.5)
-        local buff_shadow_clone = Buff.find("shadowClone", "ror")
-        for i=0, actor:buff_count(buff_shadow_clone) do
-            local bomb = oHunterBomb:create(actor.x - 4, actor.y - 3)
-            bomb.lifetime = 0
-            bomb.hitowner = 0
-            local bomb_data = Instance.get_data(bomb)
-            bomb_data.shadowclimb = i
-            bomb_data.parent = actor
-            local damage = actor:skill_get_damage(hunterV)
-            bomb_data.damage_coefficient = damage
-            bomb_data.fired = 0
-        end
-    end
-        
-    -- A convenience function that exits this state automatically once the animation ends
+Callback.add(stateHunterV.on_step, function(actor, data_table)
     actor:skill_util_exit_state_on_anim_end()
 end)
 
-Callback.add(stateHunterV.on_exit, function(actor, data)
-    actor:skill_util_strafe_exit()
-    local actorData = Instance.get_data(actor)
-    actor.sprite_idle_half = actorData.sprite_idle_half_prev
-    actor.sprite_walk_half = actorData.sprite_walk_half_prev
-    actor.sprite_jump_half = actorData.sprite_jump_half_prev
-    actor.sprite_jump_peak_half = actorData.sprite_jump_peak_half_prev
-    actor.sprite_fall_half = actorData.sprite_fall_half_prev
-    actorData.sprite_idle_half_prev = nil
-    actorData.sprite_walk_half_prev = nil
-    actorData.sprite_jump_half_prev = nil
-    actorData.sprite_jump_peak_half_prev = nil
-    actorData.sprite_fall_half_prev = nil
-    actor:survivor_util_init_half_sprites()
-    actor.image_yscale = 1
-    actor.y = actor.y - 6
-end)
-
-Callback.add(stateHunterV.on_get_interrupt_priority, function(actor, data)
-    if actor.image_index2 <= 2 then
-        return ActorState.InterruptPriority.PRIORITY_SKILL
-    else
-        return ActorState.InterruptPriority.SKILL_INTERRUPT_PERIOD
-    end
-end)
-
--- Executed when stateHunterVBoosted is entered
-Callback.add(stateHunterVBoosted.on_enter, function(actor, data)
-    local actorData = Instance.get_data(actor)
-    actorData.sprite_idle_half_prev = actor.sprite_idle_half
-    actorData.sprite_walk_half_prev = actor.sprite_walk_half
-    actorData.sprite_jump_half_prev = actor.sprite_jump_half
-    actorData.sprite_jump_peak_half_prev = actor.sprite_jump_peak_half
-    actorData.sprite_fall_half_prev = actor.sprite_fall_half
-    actor.sprite_idle_half = actor.sprite_morph_half_anxvariable
-    actor.sprite_walk_half = actor.sprite_morph_half_anxvariable
-    actor.sprite_jump_half = actor.sprite_morph_half_anxvariable
-    actor.sprite_jump_peak_half = actor.sprite_morph_half_anxvariable
-    actor.sprite_fall_half = actor.sprite_morph_half_anxvariable
-    actor:survivor_util_init_half_sprites()
-    actor:skill_util_strafe_init()
-    actor:skill_util_strafe_turn_init()
-    actor.image_index2 = 0 -- Make sure our animation starts on its first frame
-    -- index2 is needed for strafe sprites to work. From here we can setup custom data that we might want to refer back to in on_step
-    actor.image_yscale = 0.5
-    actor.y = actor.y + 6
-    -- Our flag to prevent firing more than once per attack
-    data.fired = 0
-end)
-
--- Executed every game tick during this state
-Callback.add(stateHunterVBoosted.on_step, function(actor, data)
-    actor.sprite_index2 = sHunterMorph2
-    -- index2 is needed for strafe sprites to work
-    actor:skill_util_strafe_update(0.25 * actor.attack_speed, 1.0) -- 0.25 means 4 ticks per frame at base attack speed
-    actor:skill_util_step_strafe_sprites()
-    actor:skill_util_strafe_turn_update()
-    if actor.image_index2 >= 1 and data.fired == 0 then
-        data.fired = 1
-        actor:sound_play(gm.constants.wBossLaser1Fire, 0.8, 1)
-        local buff_shadow_clone = Buff.find("shadowClone", "ror")
-        for i=0, actor:buff_count(buff_shadow_clone) do
-            local powerbomb = oHunterPowerBomb:create(actor.x - 4, actor.y - 3)
-            powerbomb.lifetime = 0
-            powerbomb.hitowner = 0
-            local powerbomb_data = Instance.get_data(powerbomb)
-            powerbomb_data.shadowclimb = i
-            powerbomb_data.parent = actor
-            local damage = actor:skill_get_damage(hunterVBoosted)
-            powerbomb_data.damage_coefficient = damage
-            powerbomb_data.fired = 0
-        end
-    end
-        
-    -- A convenience function that exits this state automatically once the animation ends
-    actor:skill_util_exit_state_on_anim_end()
-end)
-
-Callback.add(stateHunterVBoosted.on_exit, function(actor, data)
-    actor:skill_util_strafe_exit()
-    local actorData = Instance.get_data(actor)
-    actor.sprite_idle_half = actorData.sprite_idle_half_prev
-    actor.sprite_walk_half = actorData.sprite_walk_half_prev
-    actor.sprite_jump_half = actorData.sprite_jump_half_prev
-    actor.sprite_jump_peak_half = actorData.sprite_jump_peak_half_prev
-    actor.sprite_fall_half = actorData.sprite_fall_half_prev
-    actorData.sprite_idle_half_prev = nil
-    actorData.sprite_walk_half_prev = nil
-    actorData.sprite_jump_half_prev = nil
-    actorData.sprite_jump_peak_half_prev = nil
-    actorData.sprite_fall_half_prev = nil
-    actor:survivor_util_init_half_sprites()
-    actor.image_yscale = 1
-    actor.y = actor.y - 6
-end)
-
-Callback.add(stateHunterVBoosted.on_get_interrupt_priority, function(actor, data)
-    if actor.image_index2 <= 2 then
-        return ActorState.InterruptPriority.PRIORITY_SKILL
-    else
-        return ActorState.InterruptPriority.SKILL_INTERRUPT_PERIOD
-    end
+Callback.add(stateHunterV.on_exit, function(actor, data_table)
+    local data = Instance.get_data(actor)
+    data.morph = not data.morph
+    data:hunter_transition_morph_state(actor)
 end)

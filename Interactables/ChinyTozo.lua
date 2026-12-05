@@ -32,6 +32,7 @@ Callback.add(oChinyTozo.on_create, function(instance)
         instance.y = instance.y + 1
     end
     instance:move_contact_solid(270, -1)
+    instance.sprite_ping = sChinyTozo
     GM.interactable_init_cost(instance, 0, 0)
     instance:interactable_init_name()
     instance.candidates = chinytozo_get_candidates()
