@@ -26,7 +26,7 @@ return {
         },
        hunterVZ = {
            name = "Morph Bomb",
-           description = "Lay down a <y>small, timed bomb</c> that explodes for <y>300% damage</c>."
+           description = "Lay down a <y>small, timed bomb</c> that explodes for <y>150% damage</c>."
         },
        hunterVX2 = {
            name = "Power Bomb",
