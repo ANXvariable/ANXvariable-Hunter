@@ -90,6 +90,8 @@ local hunterVBoosted = Skill.new("hunterVBoosted")
 local hunterVZ = Skill.new("hunterVZ")
 local hunterVX = Skill.new("hunterVX")
 local hunterVC = Skill.new("hunterVC")
+local hunterVX_CB = Skill.new("hunterVX_CB")
+local hunterVX_PB = Skill.new("hunterVX_PB")
 local hunterLockedSkill = Skill.new("hunterLockedSkill")
 
 Callback.add(hunter.on_init, function(actor)
@@ -312,7 +314,7 @@ Callback.add(hunter.on_step, function(actor)
     local usedAllFeathers = actor.jump_count >= actor:item_count(Item.find("hopooFeather", "ror"))
     local climbing = GM.actor_state_is_climb_state(actor.actor_state_current_id)
     local stunned = actor:alarm_get(7) ~= -1
-    local cv = actor.actor_state_current_id == ActorState.find("hunterC").value or actor.actor_state_current_id == ActorState.find("hunterV").value
+    local cv = actor.actor_state_current_id == ActorState.find("hunterC").value or data.morph
     --walljumping, i used iceTool's but i tried to make it feel more like walljumping from the survivor's game of origin
     local wallx = 0
 
@@ -376,12 +378,13 @@ Callback.add(hunter.on_step, function(actor)
 
     if data.morph then
         if not stunned and data.scepter then
-            if actor:control("skill2", 0) and data.hunterVX_active then
+            if actor:control("skill2", 0) and data.hunterVX_active and not Util.bool(actor.z_skill) then
                 data.crosscharge = data.crosscharge + 1
                 actor:get_active_skill(Skill.Slot.SECONDARY):freeze_cooldown()
                 if data.crosscharge == 70 then
                     actor:sound_play(gm.constants.wMercenary_Parry_Ready, 1, 1)
                     data.dopb = true
+                    actor:add_skill_override(Skill.Slot.PRIMARY, hunterVX_PB, 1)
                 end
             else
                 gm._mod_sound_stop(data.crosscharge_sound)
@@ -390,32 +393,31 @@ Callback.add(hunter.on_step, function(actor)
                     data.hunterVX_active = false
                     if data.dopb then
                         data.dopb = false
-                        actor:sound_play(gm.constants.wBossLaser1Fire, 0.8, 1)
-                        local buff_shadow_clone = Buff.find("shadowClone", "ror")
-                        for i=0, actor:buff_count(buff_shadow_clone) do
-                            local powerbomb = Object.find("HunterPowerBomb", "hunter"):create(actor.x - 4, actor.y + 3)
-                            powerbomb.hitowner = 0
-                            local powerbomb_data = Instance.get_data(powerbomb)
-                            powerbomb_data.lifetime = 0
-                            powerbomb_data.shadowclimb = i
-                            powerbomb_data.parent = actor
-                            local damage = actor:skill_get_damage(hunterVBoosted)
-                            powerbomb_data.damage_coefficient = damage
-                            powerbomb_data.fired = 0
-                        end
+                        actor:_skill_system_update_skill_used(Skill.Slot.PRIMARY)
+                        actor.force_z = 0
+                        actor.z_skill = false
+                        actor.z_skill_buffered = 0
+                        actor.z_tap_buffered = 0
+                        actor.z_skill_used_last = Global._current_frame
                     else
                         actor:sound_play(gm.constants.wPlayer_TakeDamage, 0.75, 1.5)
                         local buff_shadow_clone = Buff.find("shadowClone", "ror")
                         for i=0, actor:buff_count(buff_shadow_clone) do
                             local crossbomb = Object.find("HunterCrossBomb", "hunter"):create(actor.x - 4, actor.y + 3)
-                            crossbomb.hitowner = 0
                             local crossbomb_data = Instance.get_data(crossbomb)
                             crossbomb_data.parent = actor
-                            local damage = actor:skill_get_damage(hunterVZ)
+                            local damage = actor:skill_get_damage(hunterVX)
                             crossbomb_data.damage_coefficient = damage
                         end
+                        actor.force_z = 0
+                        actor.z_skill = false
+                        actor.z_skill_buffered = 0
+                        actor.z_tap_buffered = 0
+                        actor.z_skill_used_last = Global._current_frame
                     end
                 end
+                actor:remove_skill_override(Skill.Slot.PRIMARY, hunterVX_CB, 1)
+                actor:remove_skill_override(Skill.Slot.PRIMARY, hunterVX_PB, 1)
             end
         end
     end
@@ -1233,17 +1235,8 @@ Callback.add(oHunterBomb.on_step, function(instance)
     local actor = data.parent
     -- Fuse
     if data.lifetime >= 30 then
-        local parentalignx = actor.x - 4
-        local diffx = parentalignx - instance.x
-        --bomb jumping
-        if instance:distance_to_point(actor.x, actor.y + 11) <= 22 and instance.hitowner == 0 then
-            if parentalignx ~= instance.x then
-                actor.pHspeed = actor.pHspeed + 2.8 * Math.sign(diffx)
-            end
-            actor.pVspeed = -8
-            instance.hitowner = 1
-        end
         if data.fired == 0 then
+            hunter_bomb_boost(instance)
             if actor:is_authority() then
                 local attack = actor:fire_explosion(instance.x, instance.y, 64, 64, data.damage_coefficient, gm.constants.sEfMissileExplosion, spr_none)
                 attack.attack_info.climb = data.shadowclimb * 8
@@ -1345,19 +1338,8 @@ Callback.add(oHunterPowerBomb.on_step, function(instance)
     local data = Instance.get_data(instance)
     -- Fuse
     if data.lifetime >= 70 then
-        local parentalignx = data.parent.x - 4
-        local diffx = parentalignx - instance.x
-        --if instance.hitowner == 0 then
-        --    log.info(instance:distance_to_point(data.parent.x, data.parent.y + 11))
-        --end
-        if instance:distance_to_point(data.parent.x, data.parent.y + 11) <= 11 and instance.hitowner == 0 then
-            if parentalignx ~= instance.x then
-                data.parent.pHspeed = data.parent.pHspeed + 2.8 * Math.sign(diffx)
-            end
-            data.parent.pVspeed = -8
-            instance.hitowner = 1
-        end
         if data.fired == 0 then
+            hunter_bomb_boost(instance)
             local powerbombex = oHunterPowerBombExplode:create(instance.x + 4, instance.y + 4)
             powerbombex.image_xscale = 0
             powerbombex.image_yscale = 0
@@ -1466,7 +1448,11 @@ hunterVBoosted.subimage = 4
 hunterVZ.sprite = sHunterSkills
 hunterVZ.subimage = 5
 hunterVX.sprite = sHunterSkills
-hunterVX.subimage = 8
+hunterVX.subimage = 6
+hunterVX_CB.sprite = sHunterSkills
+hunterVX_CB.subimage = 8
+hunterVX_PB.sprite = sHunterSkills
+hunterVX_PB.subimage = 9
 hunterVC.sprite = sHunterSkills
 hunterVC.subimage = 7
 hunterLockedSkill.sprite = sHunterSkills
@@ -1508,6 +1494,15 @@ hunterVZ.max_stock = 3
 hunterVZ.start_with_stock = true
 hunterVZ.auto_restock = false
 hunterVZ.require_key_press = true
+hunterVX.damage = 1.5
+hunterVX.cooldown = 45
+hunterVX_CB.damage = 1.5
+hunterVX_CB.is_primary = true
+hunterVX_CB.require_key_press = true
+hunterVX_PB.damage = 30
+hunterVX_PB.cooldown = 900
+hunterVX_PB.is_primary = true
+hunterVX_PB.require_key_press = true
 hunterVBoosted.cooldown = 30
 
 -- actor states
@@ -1572,7 +1567,6 @@ Callback.add(hunterVZ.on_activate, function(actor, skill, slot)
     local buff_shadow_clone = Buff.find("shadowClone", "ror")
     for i=0, actor:buff_count(buff_shadow_clone) do
         local bomb = oHunterBomb:create(actor.x - 4, actor.y + 3)
-        bomb.hitowner = 0
         local bomb_data = Instance.get_data(bomb)
         bomb_data.lifetime = 0
         bomb_data.shadowclimb = i
@@ -1583,17 +1577,46 @@ Callback.add(hunterVZ.on_activate, function(actor, skill, slot)
     end
 end)
 
+Callback.add(hunterVZ.on_can_activate, function(actor, skill, slot)
+    local data = Instance.get_data(actor)
+    return actor:alarm_get(7) == -1 and not data.hunterVX_active or 0
+end)
+
 Callback.add(hunterVX.on_activate, function(actor, skill, slot)
     local data = Instance.get_data(actor)
     data.crosscharge = 1
     data.hunterVX_active = true
+    actor:add_skill_override(Skill.Slot.PRIMARY, hunterVX_CB, 1)
     if actor:is_authority() then
         data.crosscharge_sound = actor:sound_play(gm.constants.wCutsceneAlarm, 0.2, 0.97)
     end
 end)
 
-Callback.add(hunterVZ.on_can_activate, function(actor, skill, slot)
-    return actor.visible or 0
+Callback.add(hunterVX.on_can_activate, function(actor, skill, slot)
+    return actor:alarm_get(7) == -1 or 0
+end)
+
+Callback.add(hunterVX_PB.on_activate, function(actor, skill, slot)
+    actor:sound_play(gm.constants.wBossLaser1Fire, 0.8, 1)
+    local buff_shadow_clone = Buff.find("shadowClone", "ror")
+    for i=0, actor:buff_count(buff_shadow_clone) do
+        local powerbomb = Object.find("HunterPowerBomb", "hunter"):create(actor.x - 4, actor.y + 3)
+        local powerbomb_data = Instance.get_data(powerbomb)
+        powerbomb_data.lifetime = 0
+        powerbomb_data.shadowclimb = i
+        powerbomb_data.parent = actor
+        local damage = actor:skill_get_damage(hunterVX_PB)
+        powerbomb_data.damage_coefficient = damage
+        powerbomb_data.fired = 0
+    end
+end)
+
+Callback.add(hunterVX_CB.on_can_activate, function(actor, skill, slot)
+    return 0
+end)
+
+Callback.add(hunterVX_PB.on_can_activate, function(actor, skill, slot)
+    return actor:alarm_get(7) == -1 or 0
 end)
 
 Callback.add(hunterLockedSkill.on_can_activate, function(actor, skill, slot)

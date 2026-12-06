@@ -18,7 +18,7 @@ return {
         },
        hunterV = {
            name = "Morph Ball",
-           description = "Curl into a ball and <y>enable bomb deployment</c>.\n<r>You cannot climb ropes while morphed.</c>"
+           description = "Curl into a ball and <y>enable bomb deployment</c>.\n<r>You cannot climb ropes or jump naturally while morphed.</c>"
         },
        hunterVBoosted = {
            name = "Spider Ball",
@@ -28,7 +28,15 @@ return {
            name = "Morph Bomb",
            description = "Lay down a <y>small, timed bomb</c> that explodes for <y>150% damage</c>."
         },
-       hunterVX2 = {
+       hunterVX = {
+           name = "Advanced Bomb Data",
+           description = "Hold to arm a <y>new bomb type</c>."
+        },
+       hunterVX_CB = {
+           name = "Cross Bomb",
+           description = "Lay down a <y>small, timed bomb</c> that creates an <y>array of explosions</c> for <y>150% damage</c> per explosion."
+        },
+       hunterVX_PB = {
            name = "Power Bomb",
            description = "Lay down a <y>small, timed bomb</c> that explodes for <y>3000% damage</c>."
         },
