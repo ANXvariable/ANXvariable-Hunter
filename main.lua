@@ -169,7 +169,8 @@ Hunter = {
         ENERGY_SMALL = 0,
         ENERGY_MED = 1,
         ENERGY_LARGE = 2,
-        MISSILE = 3
+        MISSILE = 3,
+        BOMB_POWER = 4
     }
 }
 local len = 0
@@ -190,7 +191,7 @@ local initialize = function()
         "Survivors",
         "Interactables"
     }) do
-        for _, file in ipairs(path.get_files(PATH.."\\"..folder)) do
+        for _, file in ipairs(path.get_files(table.concat({PATH, "\\", folder}))) do
             require(file)
         end
     end
