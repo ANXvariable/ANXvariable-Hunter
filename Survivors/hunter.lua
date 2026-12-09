@@ -879,6 +879,7 @@ end)
 
 Callback.add(freeze86.on_apply, function(actor, stack)
     local data = Instance.get_data(actor)
+    data.freeze86_removed = nil
     actor.image_speed = 0
     if Options.solid_ice then
         actor._myblock_freeze86_anx = obj_iceBlock_86:create(actor.x, actor.y)
@@ -915,22 +916,9 @@ Callback.add(freeze86.on_apply, function(actor, stack)
     else
         actor.is_update_enabled = false
     end
-    gm.event_hook_pre_add(actor.value, gm.constants.ev_collision, gm.constants.pActorCollisionBase, "freeze86_collision", function(self, other, object_index)
-        print("called_event_hook_pre")
+    gm.event_hook_pre_add(actor.value, gm.constants.ev_collision, gm.constants.oP, "freeze86_collision", function(self, other, object_index)
         return false
     end)
-    --actor:event_perform(gm.constants.ev_collision, gm.constants.pActorCollisionBase)
-    --gm.call("gml_Object_oJellyG2_Collision_pActorCollisionBase", actor.value, actor.value)
-end)
-
---Hook.add_pre("gml_Object_oJellyG2_Collision_pActorCollisionBase", function()
---    print("called_rapi_hook_pre")
---end)
-
-Hook.add_pre(gm.constants.actor_contact_damage, function(self)
-    if self:buff_count(freeze86) > 0 then
-        return false
-    end
 end)
 
 RecalculateStats.add(Callback.Priority.AFTER, function(actor, api)
@@ -1021,7 +1009,7 @@ Callback.add(freeze86.on_remove, function(actor, stack)
         end)
     end
     gm.event_hook_pre_remove(actor.value, gm.constants.ev_step, 2, "freeze86_step")
-    gm.event_hook_pre_remove(actor.value, gm.constants.ev_collision, gm.constants.pActorCollisionBase, "freeze86_collision")
+    gm.event_hook_pre_remove(actor.value, gm.constants.ev_collision, gm.constants.oP, "freeze86_collision")
 end)
 
 Hook.add_post("gml_Object_pActor_CleanUp_0", function(self, other)
