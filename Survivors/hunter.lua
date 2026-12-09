@@ -16,7 +16,7 @@ local sprites = {
 }
 local sHunterFlashShift = rapi_sprite_brief("sHunterFlashShift", 4, 19, 17)
 local sHunterMorph = rapi_sprite_brief("sHunterMorph", 8, 6, 0)
-local sHunterMorph2 = rapi_sprite_brief("sHunterMorph2", 8, 6, 12)
+local sHunterMorphSpider = rapi_sprite_brief("sHunterMorphSpider", 8, 6, 0)
 
 --half-sprites
 local sHunterIdleHalf = rapi_sprite_brief("sHunterIdleHalf", 1, 14, 15)
@@ -94,6 +94,355 @@ local hunterVX_CB = Skill.new("hunterVX_CB")
 local hunterVX_PB = Skill.new("hunterVX_PB")
 local hunterLockedSkill = Skill.new("hunterLockedSkill")
 
+local function hunter_spider_get_side(actor, data)
+    local lb = actor.bbox_left - 1
+    local rb = actor.bbox_right + 1
+    local ub = actor.bbox_top - 1
+    local db = actor.bbox_bottom + 1
+    local solid_collisions = actor:get_collisions_rectangle(gm.constants.pBlock, lb, ub, rb, db)
+    local sides = {}
+    for block_num, block in ipairs(solid_collisions) do
+        local lb_b = block.bbox_left
+        local rb_b = block.bbox_right
+        local ub_b = block.bbox_top
+        local db_b = block.bbox_bottom
+        local l_o = lb - rb_b
+        local r_o = lb_b - rb
+        local u_o = ub - db_b
+        local d_o = ub_b - db
+        local tsides = {
+            [l_o] = Hunter.Spider.LEFT,
+            [r_o] = Hunter.Spider.RIGHT,
+            [u_o] = Hunter.Spider.CEILING,
+            [d_o] = Hunter.Spider.FLOOR,
+        }
+        local points = 0
+        local corner = false
+        local my_side = tsides[math.max(l_o, r_o, u_o, d_o)]
+        print("my side =", Util.table_find(Hunter.Spider, my_side), block_num)
+        for k, v in pairs(tsides) do
+            points = points + 1
+        end
+        if points < 4 then
+            corner = true
+            my_side = Hunter.Spider.CORNER
+        end
+        table.insert(sides, my_side)
+    end
+    if #sides == 1 then
+        return sides[1]
+    else
+        while Util.table_has(sides, Hunter.Spider.CORNER) do
+            Util.table_remove_value(sides, Hunter.Spider.CORNER)
+            if #sides == 1 then
+                return sides[1]
+            end
+        end
+        local combined_sides = 0
+        for k, side in pairs(sides) do
+            print("s", Util.table_find(Hunter.Spider, side))
+            combined_sides = combined_sides | side
+            print("cs", Util.table_find(Hunter.Spider, combined_sides), tob(combined_sides))
+        end
+        
+        print("combined_sides = ", Util.table_find(Hunter.Spider, combined_sides))
+        for k, flag in pairs(Hunter.Spider) do
+            if combined_sides | flag == flag then
+                print("flag", flag)
+                return flag
+            end
+        end
+    end
+    return 1
+end
+
+local function hunter_step_spider_attempt_0(actor, data)
+    local maxspeed = actor.pHmax / 2
+    local l = Util.bool(actor.moveLeft)
+    local r = Util.bool(actor.moveRight)
+    local u = Util.bool(actor.ropeUp)
+    local d = Util.bool(actor.ropeDown)
+    local lr = l ~= r
+    local ud = u ~= d
+    local lrud = l or r or u or d
+    local lb = actor.bbox_left - 1
+    local rb = actor.bbox_right + 1
+    local ub = actor.bbox_top - 1
+    local db = actor.bbox_bottom + 1
+    local solid_collisions = actor:get_collisions_rectangle(gm.constants.pBlock, lb, ub, rb, db)
+    local total_blocks = 0
+    for block_num, block in ipairs(solid_collisions) do
+        total_blocks = block_num
+    end
+    print("b", Util.table_find(Hunter.Spider, data.spider))
+    local cases = {
+        [Hunter.Spider.NONE] = function()
+            actor.activity_type = 3
+            actor.pHspeed = Math.clamp(actor.pHspeed, -maxspeed, maxspeed)
+        end,
+        [Hunter.Spider.RIGHT] = function()
+            actor.activity_type = 8
+            actor.pHspeed = 0
+            actor.pVspeed = 0
+            actor.pVspeed = ud and (u and -maxspeed or (d and maxspeed)) or (lr and (r and -maxspeed or (l and maxspeed)) or 0)
+        end,
+        [Hunter.Spider.CEILING] = function()
+            actor.activity_type = 8
+            actor.pHspeed = 0
+            actor.pVspeed = 0
+            actor.pHspeed = lr and (l and -maxspeed or (r and maxspeed)) or (ud and (u and -maxspeed or (d and maxspeed)) or 0)
+        end,
+        [Hunter.Spider.LEFT] = function()
+            actor.activity_type = 8
+            actor.pHspeed = 0
+            actor.pVspeed = 0
+            actor.pVspeed = ud and (u and -maxspeed or (d and maxspeed)) or (lr and (r and maxspeed or (l and -maxspeed)) or 0)
+        end,
+        [Hunter.Spider.FLOOR] = function()
+            actor.activity_type = 8
+            actor.pHspeed = 0
+            actor.pVspeed = 0
+            actor.pHspeed = lr and (l and -maxspeed or (r and maxspeed)) or (ud and (u and maxspeed or (d and -maxspeed)) or 0)
+        end
+    }
+    cases[Hunter.Spider.RIGHT_CEILING] = function()
+        cases[Hunter.Spider.LEFT]()
+        if not lrud then
+            data.spider = Hunter.Spider.RIGHT
+        end
+    end
+    cases[Hunter.Spider.CEILING_LEFT] = function()
+        cases[Hunter.Spider.FLOOR]()
+        if not lrud then
+            data.spider = Hunter.Spider.CEILING
+        end
+    end
+    cases[Hunter.Spider.LEFT_CEILING] = function()
+        cases[Hunter.Spider.RIGHT]()
+        if not lrud then
+            data.spider = Hunter.Spider.LEFT
+        end
+    end
+    cases[Hunter.Spider.FLOOR_LEFT] = function()
+        cases[Hunter.Spider.CEILING]()
+        if not lrud then
+            data.spider = Hunter.Spider.FLOOR
+        end
+    end
+    cases["default"] = cases[Hunter.Spider.NONE]
+    switch(data.spider, cases)
+    print("a", Util.table_find(Hunter.Spider, data.spider))
+    data.spider = hunter_spider_get_side(actor, data)
+end
+
+local function hunter_set_spider(actor, data, set)
+    if not data then data = Instance.get_data(actor) end
+    local wSpeed = 2
+    if set then
+        actor:sound_play(gm.constants.wReload, 1, wSpeed)
+        --data.spider = hunter_spider_get_side(actor, data)
+        actor.sprite_index = sHunterMorphSpider
+        actor.image_speed = 0.05
+        data.spider = 0
+    else
+        if data.spider then actor:sound_play(gm.constants.wReload, 1, wSpeed) end
+        data.spider = false
+        actor.activity_type = 0
+        actor:skill_util_update_free()
+    end
+    data:hunter_set_morph_sprites(actor)
+end
+
+local function hunter_step_spider(actor, data)
+    actor.activity_type = 8
+    local l = Util.bool(actor.moveLeft)
+    local r = Util.bool(actor.moveRight)
+    local u = Util.bool(actor.ropeUp)
+    local d = Util.bool(actor.ropeDown)
+    local lb = actor.bbox_left - 1
+    local rb = actor.bbox_right + 1
+    local ub = actor.bbox_top - 1
+    local db = actor.bbox_bottom + 1
+    local sbmove = data.sbmove or 0
+    actor.pHspeed = 0
+    local maxspeed = 2
+    local substate = 0
+    local edgedl = actor:is_colliding(gm.constants.pBlock, lb, db)
+    local edgedr = actor:is_colliding(gm.constants.pBlock, rb, db)
+    local edgeul = actor:is_colliding(gm.constants.pBlock, lb, ub - 2)
+    local edgeur = actor:is_colliding(gm.constants.pBlock, rb, ub - 2)
+    local isCollisionLeft = false
+    local isCollisionRight = false
+    local isCollisionTop = false
+    local isCollisionBottom = false
+    local solid_collisions = actor:get_collisions_rectangle(gm.constants.pBlock, lb, ub, rb, db)
+    local sides = {}
+    for block_num, block in ipairs(solid_collisions) do
+        local lb_b = block.bbox_left
+        local rb_b = block.bbox_right
+        local ub_b = block.bbox_top
+        local db_b = block.bbox_bottom
+        local l_o = lb - rb_b
+        local r_o = lb_b - rb
+        local u_o = ub - db_b
+        local d_o = ub_b - db
+        if l_o == 0 then isCollisionLeft = true end
+        if r_o == 0 then isCollisionRight = true end
+        if u_o == 0 then isCollisionTop = true end
+        if d_o == 0 then isCollisionBottom = true end
+    end
+
+    if isCollisionBottom and not (isCollisionRight or isCollisionLeft) then
+        substate = 1
+    elseif isCollisionRight and not (isCollisionBottom or isCollisionTop) then
+        substate = 2
+    elseif isCollisionTop and not (isCollisionRight or isCollisionLeft) then
+        substate = 3
+    elseif isCollisionLeft and not (isCollisionBottom or isCollisionTop) then
+        substate = 4
+    elseif isCollisionBottom and isCollisionRight then
+        substate = 5
+    elseif isCollisionTop and isCollisionRight then
+        substate = 6
+    elseif isCollisionTop and isCollisionLeft then
+        substate = 7
+    elseif isCollisionBottom and isCollisionLeft then
+        substate = 8
+    end
+
+    if not (isCollisionBottom or isCollisionLeft or isCollisionRight or isCollisionTop) then
+        if edgedl and not (edgeul or edgeur or edgedr) then
+            substate = 9
+        elseif edgeul and not (edgedl or edgeur or edgedr) then
+            substate = 10
+        elseif edgeur and not (edgedl or edgeul or edgedr) then
+            substate = 11
+        elseif edgedr and not (edgedl or edgeul or edgeur) then
+            substate = 12
+        elseif edgedl and edgedr and not (edgeul or edgeur) then
+            substate = 1
+        elseif edgeur and edgedr and not (edgeul or edgedl) then
+            substate = 2
+        elseif edgeul and edgeur and not (edgedl or edgedr) then
+            substate = 3
+        elseif edgedl and edgeul and not (edgedr or edgeur) then
+            substate = 4
+        end
+    end
+
+    if substate == 0 then
+        actor.activity_type = 0
+    else
+        actor.moveLeft = 0
+        actor.moveRight = false
+        actor.ropeUp = false
+        actor.ropeDown = 0
+        --if actor.pVspeed >= 10 and actor:place_meeting(actor.x, actor.y + 1, gm.constants.pBlock) == 1 then
+        --    actor:actor_phy_on_landed()
+        --end
+        actor.pVspeed = 0
+    end
+
+    if 0 < substate and substate < 5 then
+        actor:move_contact_solid(90 * substate + 180, 1)
+    end
+
+    if r and sbmove == 0 then
+        if substate == 1 or substate == 5 or substate == 8 or substate == 9 or substate == 12 then
+            sbmove = 1
+        elseif substate == 3 or substate == 6 or substate == 7 or substate == 10 or substate == 11 then
+            sbmove = -1
+        end
+    end
+    if l and sbmove == 0 then
+        if substate == 1 or substate == 5 or substate == 8 or substate == 9 or substate == 12 then
+            sbmove = -1
+        elseif substate == 3 or substate == 6 or substate == 7 or substate == 10 or substate == 11 then
+            sbmove = 1
+        end
+    end
+    if u and sbmove == 0 then
+        if substate == 2 or substate == 5 or substate == 6 or substate == 11 or substate == 12 then
+            sbmove = 1
+        elseif substate == 4 or substate == 7 or substate == 8 or substate == 9 or substate == 10 then
+            sbmove = -1
+        end
+    end
+    if d and sbmove == 0 then
+        if substate == 2 or substate == 5 or substate == 6 or substate == 11 or substate == 12 then
+            sbmove = -1
+        elseif substate == 4 or substate == 7 or substate == 8 or substate == 9 or substate == 10 then
+            sbmove = 1
+        end
+    end
+
+    if not (r or l or u or d) then
+        sbmove = 0
+    end
+
+    if substate <= 1 then
+        actor.x = actor.x + (sbmove * maxspeed)
+    elseif substate == 2 then
+        actor.y = actor.y - (sbmove * maxspeed)
+    elseif substate == 3 then
+        actor.x = actor.x - (sbmove * maxspeed)
+    elseif substate == 4 then
+        actor.y = actor.y + (sbmove * maxspeed)
+    elseif substate == 5 then
+        if sbmove == 1 then
+            actor.y = actor.y - 1
+        elseif sbmove == -1 then
+            actor.x = actor.x - 1
+        end
+    elseif substate == 6 then
+        if sbmove == 1 then
+            actor.x = actor.x - 1
+        elseif sbmove == -1 then
+            actor.y = actor.y + 1
+        end
+    elseif substate == 7 then
+        if sbmove == 1 then
+            actor.y = actor.y + 1
+        elseif sbmove == -1 then
+            actor.x = actor.x + 1
+        end
+    elseif substate == 8 then
+        if sbmove == 1 then
+            actor.x = actor.x + 1
+        elseif sbmove == -1 then
+            actor.y = actor.y - 1
+        end
+    elseif substate == 9 then
+        if sbmove == 1 then
+            actor.y = actor.y + 1
+        elseif sbmove == -1 then
+            actor.x = actor.x - 1
+        end
+    elseif substate == 10 then
+        if sbmove == 1 then
+            actor.x = actor.x - 1
+        elseif sbmove == -1 then
+            actor.y = actor.y - 1
+        end
+    elseif substate == 11 then
+        if sbmove == 1 then
+            actor.y = actor.y - 1
+        elseif sbmove == -1 then
+            actor.x = actor.x + 1
+        end
+    elseif substate == 12 then
+        if sbmove == 1 then
+            actor.x = actor.x + 1
+        elseif sbmove == -1 then
+            actor.y = actor.y + 1
+        end
+    end
+    data.sbmove = sbmove
+    data.spider = substate
+    actor.ghost_x = actor.x
+    actor.ghost_y = actor.y
+end
+
 Callback.add(hunter.on_init, function(actor)
     local data = Instance.get_data(actor)
     local main_sprites = {
@@ -122,19 +471,26 @@ Callback.add(hunter.on_init, function(actor)
 
     data.morph = false
     data.scepter = false
+    data.spider = false
     data.sprite_morph = Array.new({sHunterMorph, sHunterMorph, 0})
+    data.sprite_morph_spider = Array.new({sHunterMorphSpider, sHunterMorphSpider, 0})
     data.morph_skills = {
         [0] = hunterVZ,
         [1] = hunterVX,
         [2] = hunterVC
     }
-    function data.hunter_transition_morph_state(self, _actor)
+    function data.hunter_set_morph_sprites(self, _actor)
         local morph = self.morph
+        local spider = data.spider
         for instance_variable, sprite in pairs(self.hunter_sprites) do
-            local sprite_morph = self.sprite_morph
+            local sprite_morph = spider and self.sprite_morph_spider or (instance_variable:find("climb") and self.sprite_morph_spider or self.sprite_morph)
             if type(sprite) ~= "Array" then sprite_morph = sprite_morph[1] end
             _actor[instance_variable] = morph and sprite_morph or sprite
         end
+    end
+    function data.hunter_transition_morph_state(self, _actor)
+        local morph = self.morph
+        self:hunter_set_morph_sprites(_actor)
         if morph then
             for i = 0, 2 do
                 _actor:add_skill_override(i, data.scepter and self.morph_skills[i] or (i == 0 and self.morph_skills[i] or hunterLockedSkill), 0)
@@ -150,7 +506,9 @@ Callback.add(hunter.on_init, function(actor)
             _actor.can_rope = self.scepter
         else
             _actor.can_rope = true
+            actor:skill_util_update_free()
         end
+        hunter_set_spider(_actor, self, false)
         _actor:survivor_util_init_half_sprites()
         _actor:queue_recalculate_stats()
     end
@@ -174,7 +532,6 @@ Callback.add(hunter.on_init, function(actor)
     actor:survivor_util_init_half_sprites()
     do_chinytozo_spawn = true
 end)
-
 
 -- Survivor stats
 hunter:set_stats_base({
@@ -312,18 +669,19 @@ Callback.add(hunter.on_step, function(actor)
     local ssrData = Instance.get_data(actor, "main", "RobomandosLab-Starstorm Returns")
     local free = Util.bool(actor.free)
     local usedAllFeathers = actor.jump_count >= actor:item_count(Item.find("hopooFeather", "ror"))
-    local climbing = GM.actor_state_is_climb_state(actor.actor_state_current_id)
+    local climbing = actor:actor_state_is_climb_state(actor.actor_state_current_id)
     local stunned = actor:alarm_get(7) ~= -1
     local cv = actor.actor_state_current_id == ActorState.find("hunterC").value or data.morph
     --walljumping, i used iceTool's but i tried to make it feel more like walljumping from the survivor's game of origin
-    local wallx = 0
+    local pHcollide = 0
+    local pVcollide = 0
 
     if actor:is_colliding(gm.constants.pSolidBulletCollision, actor.x - 3 - actor.pHmax / 2.8) and Util.bool(actor.moveRight) then
-        wallx = -1
+        pHcollide = -1
     elseif actor:is_colliding(gm.constants.pSolidBulletCollision, actor.x + 3 + actor.pHmax / 2.8) and Util.bool(actor.moveLeft) then
-        wallx = 1
+        pHcollide = 1
     end
-    local walljumpable = free and wallx ~= 0
+    local walljumpable = free and pHcollide ~= 0
 
     if walljumpable and not data.hunterJump_feather_preserve and not ssrData.iceTool_feather_preserve then
         data.hunterJump_feather_preserve = actor.jump_count
@@ -347,9 +705,9 @@ Callback.add(hunter.on_step, function(actor)
 		actor.jumping = true
 		actor.moveUp = false
 		actor.moveUp_buffered = false
-		actor.pHspeed = -actor.pHmax * wallx
-		actor.image_xscale = -wallx
-		actor.image_xscale2 = -wallx
+		actor.pHspeed = -actor.pHmax * pHcollide
+		actor.image_xscale = -pHcollide
+		actor.image_xscale2 = -pHcollide
         if not climbing then
             actor:sound_play(gm.constants.wClayHit, 1, 1.25)
         end
@@ -418,6 +776,16 @@ Callback.add(hunter.on_step, function(actor)
                 end
                 actor:remove_skill_override(Skill.Slot.PRIMARY, hunterVX_CB, 1)
                 actor:remove_skill_override(Skill.Slot.PRIMARY, hunterVX_PB, 1)
+            end
+            if not climbing then
+                if actor:control("down", 1) and not data.spider then
+                    hunter_set_spider(actor, data, true)
+                elseif actor:control("jump", 1) and data.spider then
+                    hunter_set_spider(actor, data, false)
+                end
+            end
+            if data.spider then
+                hunter_step_spider(actor, data)
             end
         end
     end
@@ -1219,6 +1587,10 @@ local function hunter_bomb_boost(self)
     local alignx = self.x + 4
     for _, actor in ipairs(Instance.find_all(gm.constants.oP)) do
         if Math.distance(self.x, self.y, actor.x, actor.y + 11) <= 22 then
+            local data = Instance.get_data(actor)
+            if data.spider then
+                hunter_set_spider(actor, data, false)
+            end
             if alignx ~= actor.x then
                 actor.pHspeed = actor.pHspeed + 2.8 * Math.sign(actor.x - alignx)
             end
@@ -1540,6 +1912,14 @@ Callback.add(hunterV.on_activate, function(actor, skill, slot)
     actor:set_state(stateHunterV)
 end)
 
+local function morph_can_activate(actor, skill, slot)
+    if Instance.get_data(actor).morph then
+        return not actor:is_colliding(gm.constants.pBlock, actor.x, actor.y - 11) and actor:skill_can_activate_default(actor, skill) or 0
+    end
+end
+
+Callback.add(hunterV.on_can_activate, morph_can_activate)
+
 Callback.add(hunterV.on_step, function(actor, skill, slot)
     if not Instance.get_data(actor).morph then return end
     if actor:item_count(hijump) == 0 then
@@ -1553,6 +1933,8 @@ Callback.add(hunterVBoosted.on_activate, function(actor, skill, slot)
     data.scepter = true
     actor:set_state(stateHunterV)
 end)
+
+Callback.add(hunterVBoosted.on_can_activate, morph_can_activate)
 
 Callback.add(hunterVBoosted.on_step, function(actor, skill, slot)
     if not Instance.get_data(actor).morph then return end

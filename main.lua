@@ -171,6 +171,18 @@ Hunter = {
         ENERGY_LARGE = 2,
         MISSILE = 3,
         BOMB_POWER = 4
+    },
+    Spider = {
+        NONE = (1 << 0),
+        RIGHT = (1 << 1),
+        CEILING = (1 << 2),
+        LEFT = (1 << 3),
+        FLOOR = (1 << 4),
+        RIGHT_CEILING = (1 << 1) + (1 << 2),
+        CEILING_LEFT = (1 << 2) + (1 << 3),
+        LEFT_CEILING = (1 << 1) + (1 << 4),
+        FLOOR_LEFT = (1 << 3) + (1 << 4),
+        CORNER = (1 << 5)
     }
 }
 local len = 0
