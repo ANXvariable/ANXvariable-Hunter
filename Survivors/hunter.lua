@@ -543,7 +543,7 @@ hunter:set_stats_base({
 
 hunter:set_stats_level({
     health = 32,
-    damage = 3.3125,
+    damage = 3,
     regen = Options.experimental[4] and 0 or 0.002,
     armor = 0,
 })
