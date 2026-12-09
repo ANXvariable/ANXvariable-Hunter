@@ -2465,3 +2465,21 @@ Callback.add(stateHunterV.on_exit, function(actor, data_table)
     data.morph = not data.morph
     data:hunter_transition_morph_state(actor)
 end)
+
+Callback.add(Callback.ON_MINUTE, function(minute, second)
+    for _, actor in ipairs(Instance.find_all(gm.constants.oP)) do
+        local artifact_lock_choice
+        if actor.class == hunter.value then
+            artifact_lock_choice = actor.artifact_lock_choice
+            if artifact_lock_choice == 3 then
+                artifact_lock_choice = math.random(0, 2)
+            end
+        end
+        if Net.online and Net.host then
+            gm.server_message_send(0, 68, gm.constants.oP, actor.m_id, artifact_lock_choice)
+        elseif Net.client then
+            gm.client_message_send(68, artifact_lock_choice)
+        end
+        actor.artifact_lock_choice = artifact_lock_choice
+    end
+end)
