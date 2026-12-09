@@ -2,6 +2,8 @@ local grappleables = {
     gm.constants.pEnemy, gm.constants.pActorHitbox, gm.constants.oConsRod, gm.constants.oConsRodB
 }
 
+local frozen_drawscript = Global.DrawScript_actor_frozen
+
 -- Load the common survivor sprites into a table
 local sprites = {
     idle = rapi_sprite_brief("sHunterIdle", 1, 14, 15),
@@ -142,7 +144,6 @@ local function hunter_spider_get_side(actor, data)
         for k, side in pairs(sides) do
             print("s", Util.table_find(Hunter.Spider, side))
             combined_sides = combined_sides | side
-            print("cs", Util.table_find(Hunter.Spider, combined_sides), tob(combined_sides))
         end
         
         print("combined_sides = ", Util.table_find(Hunter.Spider, combined_sides))
@@ -877,6 +878,7 @@ Callback.add(obj_iceBlock_86.on_step, function(instance)
 end)
 
 Callback.add(freeze86.on_apply, function(actor, stack)
+    local data = Instance.get_data(actor)
     actor.image_speed = 0
     if Options.solid_ice then
         actor._myblock_freeze86_anx = obj_iceBlock_86:create(actor.x, actor.y)
@@ -890,12 +892,45 @@ Callback.add(freeze86.on_apply, function(actor, stack)
         actor._myblock_freeze86_anx.trueblock = Instance.create(actor.x, actor.y, gm.constants.oBNoSpawn)
         actor._myblock_freeze86_anx.trueblock.sprite_index = actor._myblock_freeze86_anx.sprite_index
     end
-    if not GM.actor_drawscript_attached(actor, Global.DrawScript_actor_frozen) then
-        GM.actor_drawscript_attach(actor, Global.DrawScript_actor_frozen)
+    if not GM.actor_drawscript_attached(actor, frozen_drawscript) then
+        GM.actor_drawscript_attach(actor, frozen_drawscript)
     end
     actor:sound_play(gm.constants.wFrozen, 1, 0.9 + math.random() * 0.2)
-    --somehow they still move after having all their speeds set to 0 so i just used the code from timestop_active_update
-    actor.is_update_enabled = not actor.disable_ai and actor.object_index == gm.constants.oP and not GM.actor_state_is_climb_state(actor.actor_state_current_id) and actor.activity_type ~= 7 and actor.activity ~= 90
+    if actor.speed > 0 then
+        data.freeze86_stored_speed = actor.speed
+        actor.speed = 0
+    end
+    if actor:object_is(actor, gm.constants.pEnemyFlying) then
+        gm.event_hook_pre_add(actor.value, gm.constants.ev_step, 2, "freeze86_step", function(self, other, object_index)
+            self = Instance.wrap(self)
+            self:step_actor()
+            self:actor_death(self.force_death)
+            self:alarm_set(3, 240)
+            local monsterZ = actor:get_active_skill(0)
+            if monsterZ then
+                monsterZ:freeze_cooldown()
+            end
+            return false
+        end)
+    else
+        actor.is_update_enabled = false
+    end
+    gm.event_hook_pre_add(actor.value, gm.constants.ev_collision, gm.constants.pActorCollisionBase, "freeze86_collision", function(self, other, object_index)
+        print("called_event_hook_pre")
+        return false
+    end)
+    --actor:event_perform(gm.constants.ev_collision, gm.constants.pActorCollisionBase)
+    --gm.call("gml_Object_oJellyG2_Collision_pActorCollisionBase", actor.value, actor.value)
+end)
+
+--Hook.add_pre("gml_Object_oJellyG2_Collision_pActorCollisionBase", function()
+--    print("called_rapi_hook_pre")
+--end)
+
+Hook.add_pre(gm.constants.actor_contact_damage, function(self)
+    if self:buff_count(freeze86) > 0 then
+        return false
+    end
 end)
 
 RecalculateStats.add(Callback.Priority.AFTER, function(actor, api)
@@ -906,10 +941,20 @@ RecalculateStats.add(Callback.Priority.AFTER, function(actor, api)
     api.pVmax_mult(0)
 end)
 
+local oRidableDisplay = Object.new("RidableDisplay")
+oRidableDisplay:set_sprite(gm.constants.sSinglePixel)
+Callback.add(oRidableDisplay.on_create, function(instance)
+    Alarm.add(180, function()
+        if Instance.exists(instance) then instance:destroy() end
+    end)
+end)
+
 Callback.add(Callback.POST_STEP, function()
     local actors = freeze86:get_holding_actors()
     
     for _, actor in ipairs(actors) do
+        local data = Instance.get_data(actor)
+        if data.freeze86_removed then return end
         local bufftime = GM.get_buff_time(actor, freeze86)
         actor.pHspeed = 0
         actor.pVspeed = 0
@@ -919,21 +964,29 @@ Callback.add(Callback.POST_STEP, function()
         actor.image_speed = 0
         if not Options.solid_ice then
             if Instance.exists(actor) then
-                if not actor.ridable_collider or not Instance.exists(actor.ridable_collider) then
-                    actor.ridable_collider = Object.find("RidableCollider", "ror"):create(actor.x, actor.y)
+                if not Instance.exists(actor.ridable_collider) then
+                    data.needs_ridable_collider = true
+                    local ridable_collider = Instance.create(actor.x, actor.y, gm.constants.oRidableCollider)
                     if actor.mask_index >= 0 then
-                        actor.ridable_collider.mask_index = actor.mask_index
+                        ridable_collider.mask_index = actor.mask_index
                     else
-                        actor.ridable_collider.sprite_index = actor.sprite_index
-                        actor.ridable_collider.mask_index = actor.sprite_index
-                        actor.ridable_collider.image_index = actor.image_index
-                        actor.ridable_collider.image_angle = actor.image_index
+                        ridable_collider.sprite_index = actor.sprite_index
+                        --ridable_collider.mask_index = actor.sprite_index
+                        ridable_collider.image_index = actor.image_index
+                        ridable_collider.direction = actor.direction
+                        ridable_collider.image_angle = actor.image_angle
                     end
-                    actor.ridable_collider.parent_object = actor.object_index
-                    actor.ridable_collider.parent_mid = actor.m_id
+                    ridable_collider.parent_object = actor.object_index
+                    ridable_collider.parent_mid = actor.m_id
+                    ridable_collider.x = actor.x
+                    ridable_collider.y = actor.y
+                    actor.ridable_collider = ridable_collider
+                    --[[local ridable_display = oRidableDisplay:create(ridable_collider.x, ridable_collider.y)
+                    ridable_display.sprite_index = ridable_collider.sprite_index
+                    ridable_display.image_index = ridable_collider.image_index
+                    ridable_display.direction = ridable_collider.direction
+                    ridable_display.image_angle = ridable_collider.image_angle]]
                 end
-                actor.ridable_collider.x = actor.x
-                actor.ridable_collider.y = actor.y
                 --if bufftime < 1 and Instance.exists(actor.ridable_collider) then
                 --    Instance.destroy(actor.ridable_collider)
                 --end
@@ -944,30 +997,36 @@ Callback.add(Callback.POST_STEP, function()
         if Global.time_stop > 0 and bufftime > 1 then
             GM.set_buff_time(actor, freeze86, bufftime + 1)
         end
-        actor.is_update_enabled = not actor.disable_ai and actor.object_index == gm.constants.oP and not GM.actor_state_is_climb_state(actor.actor_state_current_id) and actor.activity_type ~= 7 and actor.activity ~= 90
+        actor.is_update_enabled = false
     end
 end)
 
 Callback.add(freeze86.on_remove, function(actor, stack)
-    actor.is_update_enabled = true
+    local data = Instance.get_data(actor)
+    data.freeze86_removed = true
     actor:skill_util_reset_activity_state()
-    if GM.actor_drawscript_attached(actor, Global.DrawScript_actor_frozen) then
-        GM.actor_drawscript_remove(actor, Global.DrawScript_actor_frozen)
+    if GM.actor_drawscript_attached(actor, frozen_drawscript) then
+        GM.actor_drawscript_remove(actor, frozen_drawscript)
     end
     if Instance.exists(actor._myblock_freeze86_anx) then
         actor._myblock_freeze86_anx:destroy()
     end
+    if data.freeze86_stored_speed then
+        actor.speed = data.freeze86_stored_speed
+    end
     if not Options.solid_ice and Instance.exists(actor.ridable_collider) then
         --Destroy this in a 1-frame alarm because it otherwise persists for some reason
         Alarm.add(1, function()
-            if Instance.exists(actor.ridable_collider) then Instance.destroy(actor.ridable_collider) end
+            if data.needs_ridable_collider and Instance.exists(actor.ridable_collider) then Instance.destroy(actor.ridable_collider) end
         end)
     end
+    gm.event_hook_pre_remove(actor.value, gm.constants.ev_step, 2, "freeze86_step")
+    gm.event_hook_pre_remove(actor.value, gm.constants.ev_collision, gm.constants.pActorCollisionBase, "freeze86_collision")
 end)
 
 Hook.add_post("gml_Object_pActor_CleanUp_0", function(self, other)
     if Options.solid_ice then return end
-    if self.ridable_collider and Instance.exists(self.ridable_collider) then
+    if Instance.exists(self.ridable_collider) then
         Instance.destroy(self.ridable_collider)
     end
 end)
