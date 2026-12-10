@@ -2474,12 +2474,12 @@ Callback.add(Callback.ON_MINUTE, function(minute, second)
             if artifact_lock_choice == 3 then
                 artifact_lock_choice = math.random(0, 2)
             end
+            if Net.online and Net.host then
+                gm.server_message_send(0, 68, gm.constants.oP, actor.m_id, artifact_lock_choice)
+            elseif Net.client then
+                gm.client_message_send(68, artifact_lock_choice)
+            end
+            actor.artifact_lock_choice = artifact_lock_choice
         end
-        if Net.online and Net.host then
-            gm.server_message_send(0, 68, gm.constants.oP, actor.m_id, artifact_lock_choice)
-        elseif Net.client then
-            gm.client_message_send(68, artifact_lock_choice)
-        end
-        actor.artifact_lock_choice = artifact_lock_choice
     end
 end)
