@@ -454,6 +454,7 @@ Callback.add(hunter.on_init, function(actor)
         sprite_fall          = sprites.fall,
         sprite_climb         = sprites.climb,
         sprite_climb_hurt    = sprites.climb_hurt,
+        sprite_death         = sprites.death
     }
     local half_sprites = {
         sprite_idle_half = Array.new({sprites.idle, sHunterIdleHalf, 0}),
@@ -466,7 +467,6 @@ Callback.add(hunter.on_init, function(actor)
     for instance_variable, sprite in pairs(data.hunter_sprites) do
         actor[instance_variable] = sprite
     end
-    actor.sprite_death = sprites.death
     actor.sprite_decoy = sprites.decoy
     actor.sprite_palette = sHunterPalette
 
@@ -532,6 +532,11 @@ Callback.add(hunter.on_init, function(actor)
 
     actor:survivor_util_init_half_sprites()
     do_chinytozo_spawn = true
+end)
+
+Callback.add(Callback.ON_PLAYER_DEATH, function(actor)
+    if actor.sprite_death ~= sHunterMorph.value then return end
+    actor.sprite_death = sprites.death
 end)
 
 -- Survivor stats
