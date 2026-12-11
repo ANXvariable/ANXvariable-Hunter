@@ -15,6 +15,8 @@ PATH = _ENV["!plugins_mod_folder_path"]
 debugmsg = "If you're reading this, I forgot to remove the debug message."
 do_chinytozo_spawn = true
 
+EffectDisplays = Struct.new()
+
 local ssrOn = false
 mods.on_all_mods_loaded(function()
     --for k,v in pairs(mods) do print(k,v) end

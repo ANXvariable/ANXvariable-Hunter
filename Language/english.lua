@@ -40,6 +40,10 @@ return {
            name = "Power Bomb",
            description = "Lay down a <y>small, timed bomb</c> that explodes for <y>3000% damage</c>."
         },
+       hunterVC = {
+           name = "Boost Ball",
+           description = "Charge energy and release to <b>propel yourself forward</c>, dashing through enemies for <y>100% damage</c>."
+        },
         hunterLockedSkill = {
             name = "???",
             description = "Your suit is not equipped to process this data."

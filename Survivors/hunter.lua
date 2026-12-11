@@ -4,6 +4,30 @@ local grappleables = {
 
 local frozen_drawscript = Global.DrawScript_actor_frozen
 
+local actor_script_names = {
+    "boost_charge",
+    "boost_boost"
+}
+
+local hunter_lblue = Color(0x73eeff)
+
+local hunterVC_effect_display = EffectDisplay.func(function(actorval)
+    local actor = Instance.wrap(actorval)
+    local data = Instance.get_data(actor)
+    
+    local fxalpha = (data.boost_charge / 50) * 0.8
+    gm.gpu_set_blendmode(bm_add)
+    gm.gpu_set_fog(1, hunter_lblue, 0, 0)
+    gm.draw_set_alpha(0.5)
+    GM.draw_sprite_ext(actor.sprite_index, actor.image_index, actor.x, actor.y - 1, actor.image_xscale * 1.2, actor.image_yscale * 1.2, actor.image_angle, hunter_lblue, fxalpha)
+    gm.draw_set_alpha(1)
+    GM.gpu_set_fog(0, Color.BLACK, 0, 0)
+    gm.gpu_set_blendmode(0)
+end, EffectDisplay.DrawPriority.POST)
+EffectDisplays.EffectDisplay_hunterVC = hunterVC_effect_display.value
+
+local EffectDisplay_hunter_boost_charge = EffectDisplays.EffectDisplay_hunterVC
+
 -- Load the common survivor sprites into a table
 local sprites = {
     idle = rapi_sprite_brief("sHunterIdle", 1, 14, 15),
@@ -508,6 +532,10 @@ Callback.add(hunter.on_init, function(actor)
         else
             _actor.can_rope = true
             actor:skill_util_update_free()
+            for i, name in ipairs(actor_script_names) do
+                actor:actor_script_remove(actor.value, 0, actor_script_names[i])
+            end
+            actor:actor_effectdisplay_remove(actor, EffectDisplay_hunter_boost_charge)
         end
         hunter_set_spider(_actor, self, false)
         _actor:survivor_util_init_half_sprites()
@@ -593,7 +621,7 @@ function fireBeam(data, actor, spawn_offset, direction, damage, doproc, i)
                 local attack = actor:fire_explosion(actor.x + spawn_offset + direction * 5, actor.y - 6, 24, 24, damage * 0.6, spr_none, spr_none)
                 attack.attack_info.climb = i * 8 + 16
             end
-            local chargeflare = GM.instance_create(actor.x + spawn_offset + direction * 5, actor.y - 6, gm.constants.oEfSparks)
+            local chargeflare = Instance.create(actor.x + spawn_offset + direction * 5, actor.y - 6, gm.constants.oEfSparks)
             chargeflare.sprite_index = sSparksHunterChargeFlare
             chargeflare.image_xscale = direction
             chargeflare.image_yscale = 1
@@ -732,7 +760,7 @@ Callback.add(hunter.on_step, function(actor)
 		actor.moveUp = false
 		actor.moveUp_buffered = false
         data.spacejump_count = data.spacejump_count + 1
-        local SJfx = GM.instance_create(actor.x, actor.y + 11, gm.constants.oEfTrail)
+        local SJfx = Instance.create(actor.x, actor.y + 11, gm.constants.oEfTrail)
         SJfx.parent = actor
         SJfx.image_yscale = 0.5
         SJfx.sprite_index = gm.constants.sEfJetpack
@@ -1031,7 +1059,7 @@ Callback.add(oHunterBeam.on_step, function(instance)
         instance.depth = -301
     end
     if Util.bool(data.plasma) and not (Options.beam_limit or Options.offscr_destroy) then
-        local trail = GM.instance_create(instance.x, instance.y, gm.constants.oEfTrail)
+        local trail = Instance.create(instance.x, instance.y, gm.constants.oEfTrail)
         trail.sprite_index = instance.sprite_index
         trail.image_index = 0
         trail.image_alpha = 0.375
@@ -1615,7 +1643,7 @@ Callback.add(oGrapplePoint.on_draw, function(instance)
     if Instance.exists(instance.parent) then
         colour = gm.draw_get_colour()
         alpha = gm.draw_get_alpha()
-        gm.draw_set_colour(Color(0x73eeff))
+        gm.draw_set_colour(hunter_lblue)
         local xx = instance.x
         local yy = instance.y
         local xdes = instance.parent.ghost_x - (3 * instance.parent.image_xscale)
@@ -1623,7 +1651,7 @@ Callback.add(oGrapplePoint.on_draw, function(instance)
         local len = Math.distance(xx, yy, xdes, ydes)
         local spread_clamper = 6 + (len / 256)
         for i = 0, 3 do
-            _mod_draw_lightning(xx, yy, xdes, ydes, 30 / spread_clamper, 60 / spread_clamper, Color(0x73eeff), 0.7)
+            _mod_draw_lightning(xx, yy, xdes, ydes, 30 / spread_clamper, 60 / spread_clamper, hunter_lblue, 0.7)
         end
         gm.draw_set_alpha(0.4)
         gm.draw_line(xx, yy, xdes, ydes)
@@ -1927,6 +1955,10 @@ hunterVX_PB.damage = 30
 hunterVX_PB.cooldown = 900
 hunterVX_PB.is_primary = true
 hunterVX_PB.require_key_press = true
+hunterVC.damage = 1
+hunterVC.cooldown = 300
+hunterVC.start_with_stock = true
+hunterVC.is_utility = true
 hunterVBoosted.cooldown = 30
 
 -- actor states
@@ -1959,8 +1991,7 @@ Callback.add(hunterC2.on_activate, function(actor, skill, slot)
 end)
 
 Callback.add(hunterV.on_activate, function(actor, skill, slot)
-    local data = Instance.get_data(actor)
-    data.scepter = false
+    Instance.get_data(actor).scepter = false
     actor:set_state(stateHunterV)
 end)
 
@@ -1970,31 +2001,26 @@ local function morph_can_activate(actor, skill, slot)
     end
 end
 
-Callback.add(hunterV.on_can_activate, morph_can_activate)
-
-Callback.add(hunterV.on_step, function(actor, skill, slot)
+local function morph_skill_step(actor, skill, slot)
     if not Instance.get_data(actor).morph then return end
     if actor:item_count(hijump) == 0 then
         actor.moveUp = 0
         actor.moveUp_buffered = 0
     end
-end)
+end
+
+Callback.add(hunterV.on_can_activate, morph_can_activate)
+
+Callback.add(hunterV.on_step, morph_skill_step)
 
 Callback.add(hunterVBoosted.on_activate, function(actor, skill, slot)
-    local data = Instance.get_data(actor)
-    data.scepter = true
+    Instance.get_data(actor).scepter = true
     actor:set_state(stateHunterV)
 end)
 
 Callback.add(hunterVBoosted.on_can_activate, morph_can_activate)
 
-Callback.add(hunterVBoosted.on_step, function(actor, skill, slot)
-    if not Instance.get_data(actor).morph then return end
-    if actor:item_count(hijump) == 0 then
-        actor.moveUp = 0
-        actor.moveUp_buffered = 0
-    end
-end)
+Callback.add(hunterVBoosted.on_step, morph_skill_step)
 
 Callback.add(hunterVZ.on_activate, function(actor, skill, slot)
     actor:sound_play(gm.constants.wPlayer_TakeDamage, 0.75, 1.5)
@@ -2051,6 +2077,64 @@ end)
 
 Callback.add(hunterVX_PB.on_can_activate, function(actor, skill, slot)
     return actor:alarm_get(7) == -1 or 0
+end)
+
+local boostcancel = {
+    [-1] = "moveRight",
+    [1] = "moveLeft"
+}
+
+Callback.add(hunterVC.on_activate, function(actor, skill, slot)
+    local data = Instance.get_data(actor)
+    data.hit = {}
+    data.boost_charge = 1
+    data.boost_length = 0
+    if actor:is_authority() then
+        data.charge_sound = actor:sound_play(snd_chargeloop, 1, 1)
+        actor:_mod_sound_gain(data.charge_sound, 0, 0)
+        actor:_mod_sound_gain(data.charge_sound, 1, 1000000)
+    else
+        data.charge_sound = -1
+    end
+    actor:actor_effectdisplay_attach(actor, EffectDisplay_hunter_boost_charge)
+	actor:actor_script_attach(actor.value, 0, actor_script_names[1], Script.bind(function()
+        if Util.bool(actor.c_skill) or not actor:is_authority() then
+            data.boost_charge = math.min(50, data.boost_charge + 1)
+            skill:freeze_cooldown()
+        else
+            data.boost_direction = actor.image_xscale
+            actor:_mod_sound_stop(data.charge_sound)
+            actor:sound_play(gm.constants.wBoss1Death, 0.75, 2.5)
+            actor:actor_script_remove(actor.value, 0, actor_script_names[1])
+            actor:actor_script_attach(actor.value, 0, actor_script_names[2], Script.bind(function()
+                actor.pHspeed = (4 * actor.pHmax * data.boost_direction)
+                data.boost_length = data.boost_length + 1
+                local trail = Instance.create(actor.x, actor.y + 6, gm.constants.oEfTrail)
+                trail.sprite_index = gm.constants.sEfMissileTrail
+                trail.image_index = 0
+                trail.image_speed = 8 / 9
+                --trail.image_xscale = data.boost_direction
+                trail.image_angle = Vector(actor.pHspeed, actor.pVspeed).direction
+                trail.image_alpha = actor.image_alpha - 0.25
+                trail.image_blend = hunter_lblue
+                trail.depth = actor.depth + 1
+                actor[boostcancel[-data.boost_direction]] = 0
+                for _, other_actor in ipairs(actor:get_collisions(gm.constants.pActorCollisionBase)) do
+                    if actor:attack_collision_canhit(other_actor) and not Util.table_has(data.hit, other_actor) then
+                        for i = 0, actor:buff_count(Buff.find("shadowClone", "ror")) do
+                            local attack = actor:fire_direct(other_actor, actor:skill_get_damage(skill.skill_id), math.acos(data.boost_direction) * Math.RAD2DEG, actor.x, actor.y)
+                            attack.attack_info.climb = i * 8 * 1.35
+                        end
+                        table.insert(data.hit, other_actor)
+                    end
+                end
+                if data.boost_length > 10 + data.boost_charge or Util.bool(actor[boostcancel[data.boost_direction]]) then
+                    actor:actor_effectdisplay_remove(actor, EffectDisplay_hunter_boost_charge)
+                    actor:actor_script_remove(actor.value, 0, actor_script_names[2])
+                end
+            end).value)
+        end
+	end).value)
 end)
 
 Callback.add(hunterLockedSkill.on_can_activate, function(actor, skill, slot)
@@ -2146,14 +2230,14 @@ Callback.add(stateHunterZ.on_step, function(actor, data_table)
                         if actor:is_authority() then
                             local chargeloopsfx = GM.sound_loop(snd_chargeloop, 1)
                         end
-                        local sparks = GM.instance_create(actor.x + spawn_offset + direction * 5, actor.y - 6, gm.constants.oEfSparks)
+                        local sparks = Instance.create(actor.x + spawn_offset + direction * 5, actor.y - 6, gm.constants.oEfSparks)
                         sparks.sprite_index = gm.constants.sSparks18
                         sparks.depth = actor.depth - 2
                         sparks.image_blend = Color.YELLOW
                     end
                     if data.beamcharged == 1 then--this should probably just say else, i want you to flash while charging
                         if math.fmod(data.wannacharge, 6) == 0 then
-                            local chargeflash = GM.instance_create(actor.x, actor.y, gm.constants.oEfFlash)
+                            local chargeflash = Instance.create(actor.x, actor.y, gm.constants.oEfFlash)
 		                    chargeflash.parent = actor
 		                    chargeflash.rate = 1 / 6
 		                    chargeflash.image_alpha = 0.5
@@ -2269,10 +2353,10 @@ Callback.add(stateHunterC.on_enter, function(actor, data_table)
     -- From here we can setup custom data that we might want to refer back to in on_step
     actor:sound_play(gm.constants.wHuntressShoot3, 1, 0.8 + math.random() * 0.2)
     data.shiftedfrom = actor.y
-    local circle = GM.instance_create(actor.x, actor.y, gm.constants.oEfCircle)
+    local circle = Instance.create(actor.x, actor.y, gm.constants.oEfCircle)
     circle.parent = actor
     circle.radius = 20
-    circle.image_blend = Color(0x73eeff)
+    circle.image_blend = hunter_lblue
     if Util.bool(actor.moveLeft) then
         data.direction = -1
     elseif Util.bool(actor.moveRight) then
@@ -2307,7 +2391,7 @@ Callback.add(stateHunterC.on_step, function(actor, data_table)
     actor.pHspeed = direction * actor.pHmax * 6 * (math.min(actor.attack_speed, 3))
     actor.pVspeed = 0
     actor.y = data.shiftedfrom
-    local trail = GM.instance_create(actor.x, actor.y, gm.constants.oEfTrail)
+    local trail = Instance.create(actor.x, actor.y, gm.constants.oEfTrail)
     trail.sprite_index = sHunterFlashShift
     trail.image_index = actor.image_index - 1
     trail.image_xscale = direction
@@ -2473,9 +2557,8 @@ end)
 
 Callback.add(Callback.ON_MINUTE, function(minute, second)
     for _, actor in ipairs(Instance.find_all(gm.constants.oP)) do
-        local artifact_lock_choice
         if actor.class == hunter.value then
-            artifact_lock_choice = actor.artifact_lock_choice
+            local artifact_lock_choice = actor.artifact_lock_choice
             if artifact_lock_choice == 3 then
                 artifact_lock_choice = math.random(0, 2)
             end
