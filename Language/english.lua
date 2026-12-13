@@ -74,6 +74,10 @@ return {
         missileTank = {
             name = "Missile Tank",
             pickup = "More missiles to fire!"
+        },
+        hiJumpBoots = {
+            name = "Hi-Jump Boots",
+            pickup = "Jump higher. Can also jump while morphed."
         }
     },
 

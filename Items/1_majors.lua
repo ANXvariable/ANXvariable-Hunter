@@ -1,8 +1,9 @@
+local sHiJump = rapi_sprite_brief("sHiJump", 1, 12, 17)
+
 hijump = Item.new("hiJumpBoots")
-hijump:set_sprite(gm.constants.sStompers)
+hijump:set_sprite(sHiJump)
 hijump:set_tier(5)
 hijump:toggle_loot(false)
-hijump.is_hidden = true
 
 RecalculateStats.add(function(actor, api)
     local stack = actor:item_count(hijump)
