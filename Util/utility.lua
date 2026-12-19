@@ -70,30 +70,11 @@ function gm_real(str)
     end
     return result
 end
-function with(input, func)
-    if type(func) ~= "function" then log.error("with: function is invalid") end
-    if type(input) == "number" then
-        if input < 0 then log.error("with: object is invalid")
-        elseif input < 100000 then
-            input = Object.wrap(input)
-        else
-            input = Instance.wrap(input)
-        end
+function give_and_display_item(actor, item, count, kind)
+    if actor:is_authority() then
+        actor:sound_play_global(gm.constants.wPickup, 1, 1)
+        local hud = Instance.find(gm.constants.oHUD, 1)
+        hud.add_item_pickup_display_for_player(actor, gm.translate(item.token_name), gm.translate(item.token_text), item.sprite_id, 0, item.tier, kind or Item.StackKind.NORMAL, false, false)
     end
-    if type(input) == "Object" then
-        input = Instance.find_all(input)
-    elseif type(input) == "Instance" then
-        if input.value then
-            input = {input}
-        else
-            return
-        end
-    else
-        log.error("with: input is invalid")
-    end
-    for _, instance in ipairs(input) do
-        if func(instance) then
-            break
-        end
-    end
+    actor:item_give(item, count, kind)
 end

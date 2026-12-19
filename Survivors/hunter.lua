@@ -827,12 +827,12 @@ Callback.add(hunter.on_step, function(actor)
     --Various powerups granted on-level
     data.mtanks = actor:item_count(missileTank)
     if not Options.experimental[1] and data.mtanks < actor.level - 1 then
-        actor:item_give(missileTank)
+        give_and_display_item(actor, missileTank)
     end
 
     data.HJB = actor:item_count(hijump)
     if actor.level >= 8 and not Util.bool(data.HJB) then
-        actor:item_give(hijump)
+        give_and_display_item(actor, hijump)
     end
 
     data.SpJB = actor:item_count(spacejumpboots)
