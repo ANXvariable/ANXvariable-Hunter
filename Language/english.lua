@@ -22,7 +22,7 @@ return {
         },
        hunterVBoosted = {
            name = "Spider Ball",
-           description = "Curl into a ball and <y>access new abilities</c>."
+           description = "Curl into a ball and <y>access new abilities</c>. Press down to <y>stick to walls</c>. Jump to free yourself."
         },
        hunterVZ = {
            name = "Morph Bomb",
