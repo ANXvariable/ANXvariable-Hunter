@@ -1,3 +1,24 @@
+### v0.5.0
+* Completely reworked special skill.
+  * New special: Morph Ball - Curl into a ball and enable bomb deployment. !! You cannot climb ropes or jump naturally while morphed !!
+    * Hi-Jump allows you to jump while morphed.
+  * Using Morph Ball now changes your other skills while you are morphed, most notably the primary becomes Morph Bomb.
+* New Experimental Settings: Missile Drops and Energy Drops.
+  * Missile Drops: Missiles no longer auto-restock. Killing enemies drops missile collectibles.
+    * This also changes the mechanics of the missile skill: the player starts with 30 missiles instead of 5, and missile tanks grant 2 max missiles instead of 1. Using the teleporter to enter a new stage also no longer restocks missiles.
+  * Energy Drops: The hunter can no longer regenerate naturally (without items). Killing enemies drops energy orbs, which restore health.
+* Added a new sprite for Hi-Jump and Missile Tanks, and they are no longer hidden items.
+* Other survivors may now make use of any missile tanks they happen to acquire.
+* Slightly reduced the levelup damage scaling of the Hunter. (3.3125 -> 3)
+* Grapple beam now always incurs a cooldown if it lands, regardless of what it lands on. The cooldown is still skipped if it misses.
+* Fixed a bug where the "logbook chinytozo" would spawn in incorrect positions.
+* Fixed a bug where clients could not see host's grapple beams correctly.
+* Fixed a bug where clients could not use grapple beam correctly.
+* Fixed a bug where the game lied about how much damage bombs dealt.
+* Fixed some instances of flying enemies having incorrect freeze collision.
+* Fixed Swifts becoming permanently disabled after being frozen a single time.
+* Fixed contact damage enemies continuing to deal contact damage while frozen.
+
 ### v0.4.1
 * Grapple beam can now be used to collect items
 * Fixed error in missile tank text
