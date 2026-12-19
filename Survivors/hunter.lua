@@ -2158,6 +2158,7 @@ Callback.add(hunterVC.on_activate, function(actor, skill, slot)
         data.charge_sound = -1
     end
     actor:actor_effectdisplay_attach(actor, EffectDisplay_hunter_boost_charge)
+    actor.activity = 3
 	actor:actor_script_attach(actor.value, 0, actor_script_names[1], Script.bind(function()
         if Util.bool(actor.c_skill) or not actor:is_authority() then
             data.boost_charge = math.min(50, data.boost_charge + 1)
@@ -2192,6 +2193,7 @@ Callback.add(hunterVC.on_activate, function(actor, skill, slot)
                 if data.boost_length > 10 + data.boost_charge or Util.bool(actor[boostcancel[data.boost_direction]]) then
                     actor:actor_effectdisplay_remove(actor, EffectDisplay_hunter_boost_charge)
                     actor:actor_script_remove(actor.value, 0, actor_script_names[2])
+                    actor.activity = 0
                 end
             end).value)
         end
