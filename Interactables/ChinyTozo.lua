@@ -89,8 +89,8 @@ end)
 
 Callback.add(Callback.ON_GAME_START, function()
     local Init = Instance.find(gm.constants.oInit, 1)
-    for i = 1, Init.player_max_chosen do
-        local p = Init.player:get(i - 1)
+    for i = 0, Init.player:size() - 1 do
+        local p = Init.player:get(i)
         if p.survivor_choice == hunter.value then
             do_chinytozo_spawn = true
             break
