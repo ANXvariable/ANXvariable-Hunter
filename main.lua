@@ -14,8 +14,9 @@ mods["ReturnsAPI-ReturnsAPI"].auto{
 PATH = _ENV["!plugins_mod_folder_path"]
 debugmsg = "If you're reading this, I forgot to remove the debug message."
 do_chinytozo_spawn = true
-
-EffectDisplays = Struct.new()
+if not hotload then
+    EffectDisplays = Struct.new()
+end
 
 local ssrOn = false
 mods.on_all_mods_loaded(function()
@@ -174,7 +175,7 @@ Hunter = {
         MISSILE = 3,
         BOMB_POWER = 4
     },
-    Spider = {
+    Spider = {--[[
         NONE = (1 << 0),
         RIGHT = (1 << 1),
         CEILING = (1 << 2),
@@ -185,7 +186,7 @@ Hunter = {
         LEFT_CEILING = (1 << 1) + (1 << 4),
         FLOOR_LEFT = (1 << 3) + (1 << 4),
         CORNER = (1 << 5)
-    }
+    ]]}
 }
 local len = 0
 for k, v in pairs(Hunter.Pickup) do
