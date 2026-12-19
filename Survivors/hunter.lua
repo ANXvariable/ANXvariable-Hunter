@@ -468,6 +468,29 @@ local function hunter_step_spider(actor, data)
     actor.ghost_y = actor.y
 end
 
+local function morph_set_override_storage(actor, data, index)
+    local tindex = index
+    if type(index) == "string" then tindex = 0 end
+    local tskill = actor:get_active_skill(tindex)
+    if GM.stopwatch_is_active(tskill.cooldown_stopwatch) then
+        data.morph_skills[index].stored_cooldown = GM.stopwatch_get_duration_remaining(tskill.cooldown_stopwatch)
+    else
+        data.morph_skills[index].stored_cooldown = 0
+    end
+    data.morph_skills[index].stored_stock = tskill.stock
+    data.morph_skills[index].max_stock = tskill.max_stock
+end
+
+local function morph_get_override_storage(actor, data, index)
+    local tindex = index
+    if type(index) == "string" then tindex = 0 end
+    local tskill = actor:get_active_skill(tindex)
+    tskill.stock = data.morph_skills[index].stored_stock
+    if data.morph_skills[index].stored_cooldown > 0 then
+        tskill:override_cooldown(data.morph_skills[index].stored_cooldown)
+    end
+end
+
 Callback.add(hunter.on_init, function(actor)
     local data = Instance.get_data(actor)
     local main_sprites = {
@@ -504,6 +527,17 @@ Callback.add(hunter.on_init, function(actor)
         [1] = hunterVX,
         [2] = hunterVC
     }
+    data.morph_skills = {
+        [0] = {skill = hunterVZ},
+        [1] = {skill = hunterVX},
+        [2] = {skill = hunterVC},
+        ["hunterVX_PB"] = {skill = hunterVX_PB}
+    }
+    for _, tskill in pairs(data.morph_skills) do
+        tskill.max_stock = tskill.skill.max_stock
+        tskill.stored_stock = tskill.max_stock
+        tskill.stored_cooldown = 0
+    end
     function data.hunter_set_morph_sprites(self, _actor)
         local morph = self.morph
         local spider = data.spider
@@ -518,11 +552,17 @@ Callback.add(hunter.on_init, function(actor)
         self:hunter_set_morph_sprites(_actor)
         if morph then
             for i = 0, 2 do
-                _actor:add_skill_override(i, data.scepter and self.morph_skills[i] or (i == 0 and self.morph_skills[i] or hunterLockedSkill), 0)
+                _actor:add_skill_override(i, data.scepter and self.morph_skills[i].skill or (i == 0 and self.morph_skills[i].skill or hunterLockedSkill), 0)
+                if data.scepter then
+                    morph_get_override_storage(actor, data, i)
+                end
             end
         else
             for i = 0, 2 do
-                _actor:remove_skill_override(i, self.morph_skills[i], 0)
+                if data.scepter then
+                    morph_set_override_storage(actor, data, i)
+                end
+                _actor:remove_skill_override(i, self.morph_skills[i].skill, 0)
                 _actor:remove_skill_override(i, hunterLockedSkill, 0)
             end
         end
@@ -531,11 +571,11 @@ Callback.add(hunter.on_init, function(actor)
             _actor.can_rope = self.scepter
         else
             _actor.can_rope = true
-            actor:skill_util_update_free()
+            _actor:skill_util_update_free()
             for i, name in ipairs(actor_script_names) do
-                actor:actor_script_remove(actor.value, 0, actor_script_names[i])
+                _actor:actor_script_remove(_actor.value, 0, actor_script_names[i])
             end
-            actor:actor_effectdisplay_remove(actor, EffectDisplay_hunter_boost_charge)
+            _actor:actor_effectdisplay_remove(_actor, EffectDisplay_hunter_boost_charge)
         end
         hunter_set_spider(_actor, self, false)
         _actor:survivor_util_init_half_sprites()
@@ -777,13 +817,14 @@ Callback.add(hunter.on_step, function(actor)
                     actor:sound_play(gm.constants.wMercenary_Parry_Ready, 1, 1)
                     data.dopb = true
                     actor:add_skill_override(Skill.Slot.PRIMARY, hunterVX_PB, 1)
+                    morph_get_override_storage(actor, data, "hunterVX_PB")
                 end
             else
                 gm._mod_sound_stop(data.crosscharge_sound)
                 if data.crosscharge > 0 then
                     data.crosscharge = 0
                     data.hunterVX_active = false
-                    if data.dopb then
+                    if data.dopb and actor:skill_can_activate(Skill.Slot.PRIMARY) then
                         data.dopb = false
                         actor:_skill_system_update_skill_used(Skill.Slot.PRIMARY)
                         actor.force_z = 0
@@ -791,6 +832,7 @@ Callback.add(hunter.on_step, function(actor)
                         actor.z_skill_buffered = 0
                         actor.z_tap_buffered = 0
                         actor.z_skill_used_last = Global._current_frame
+                        morph_set_override_storage(actor, data, "hunterVX_PB")
                     else
                         actor:sound_play(gm.constants.wPlayer_TakeDamage, 0.75, 1.5)
                         local buff_shadow_clone = Buff.find("shadowClone", "ror")
@@ -820,6 +862,15 @@ Callback.add(hunter.on_step, function(actor)
             end
             if data.spider then
                 hunter_step_spider(actor, data)
+            end
+        end
+    end
+    for _, tskill in pairs(data.morph_skills) do
+        if tskill.stored_cooldown > 0 then
+            tskill.stored_cooldown = tskill.stored_cooldown - 1
+            if tskill.stored_cooldown <= 0 and tskill.stored_stock < tskill.max_stock then
+                tskill.stored_stock = tskill.stored_stock + 1
+                tskill.stored_cooldown = tskill.skill.cooldown
             end
         end
     end
@@ -1953,7 +2004,7 @@ hunterVX_CB.is_primary = true
 hunterVX_CB.require_key_press = true
 hunterVX_PB.damage = 30
 hunterVX_PB.cooldown = 900
-hunterVX_PB.is_primary = true
+hunterVX_PB.is_primary = false
 hunterVX_PB.require_key_press = true
 hunterVC.damage = 1
 hunterVC.cooldown = 300
@@ -2021,6 +2072,16 @@ end)
 Callback.add(hunterVBoosted.on_can_activate, morph_can_activate)
 
 Callback.add(hunterVBoosted.on_step, morph_skill_step)
+
+local function actor_script_attached(actor, _type, name)
+    local array = actor.component_scripts[_type + 1]
+    for _, actor_script in ipairs(array) do
+        if actor_script.name == name then
+            return true
+        end
+    end
+    return false
+end
 
 Callback.add(hunterVZ.on_activate, function(actor, skill, slot)
     actor:sound_play(gm.constants.wPlayer_TakeDamage, 0.75, 1.5)
@@ -2135,6 +2196,15 @@ Callback.add(hunterVC.on_activate, function(actor, skill, slot)
             end).value)
         end
 	end).value)
+end)
+
+Callback.add(hunterVC.on_can_activate, function(actor, skill, slot)
+    for i, name in ipairs(actor_script_names) do
+        if actor_script_attached(actor, 0, name) then
+            return 0
+        end
+    end
+    return actor:alarm_get(7) == -1 or 0
 end)
 
 Callback.add(hunterLockedSkill.on_can_activate, function(actor, skill, slot)
