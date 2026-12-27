@@ -31,8 +31,7 @@ end)
 Options = {
     beam_limit = false,
     offscr_destroy = true,
-    gui_maxbeams = 12,
-    input_maxbeams = 12,
+    max_beams = 12,
     solid_ice = false,
     experimental = {
         false,
@@ -56,22 +55,6 @@ else
     OptionsTOML:write(Options)
 end
 
-gui.add_to_menu_bar(function()
-	Options.beam_limit = ImGui.Checkbox("Enable Beam Limit (can crash in multiplayer)", Options.beam_limit)
-    Options.input_maxbeams = ImGui.DragFloat("Max Beams", Options.input_maxbeams, 1, 0, 600)
-	if Options.beam_limit then
-		Options.gui_maxbeams = math.max(0, math.floor(Options.input_maxbeams))
-    else
-        Options.gui_maxbeams = math.huge
-	end
-    Options.offscr_destroy = ImGui.Checkbox("Destroy Offscreen Beams", Options.offscr_destroy)
-    Options.solid_ice = ImGui.Checkbox("Fully Solid Ice Blocks", Options.solid_ice)
-	Options.experimental[1] = ImGui.Checkbox("Experimental Settings: Missile Collection", Options.experimental[1])
-	Options.experimental[2] = ImGui.Checkbox("Experimental Settings: Grapple Beam", Options.experimental[2])
-	Options.experimental[3] = ImGui.Checkbox("Experimental Settings: Missile Drops", Options.experimental[3])
-	Options.experimental[4] = ImGui.Checkbox("Experimental Settings: Energy Drops", Options.experimental[4])
-end)
-
 local modOptions = ModOptions.new()
 local beamLimitCheckbox = modOptions:add_checkbox("beamLimit")
 beamLimitCheckbox:add_getter(function()
@@ -79,6 +62,52 @@ beamLimitCheckbox:add_getter(function()
 end)
 beamLimitCheckbox:add_setter(function(value)
     Options.beam_limit = value
+    OptionsTOML:write(Options)
+end)
+
+local beamLimitConfig = modOptions:add_textfield("beamLimitConfig", nil, true)
+--[[
+local function beamLimitConfigCallback()
+    local obox = Instance.create(0, 0, gm.constants.oOptionsMenuConfirmation)
+    obox.depth = -16202
+    obox.menu_parent = gm.constants.oOptionsMenu
+    obox.button1_style = obox.button2_style
+    obox.button1_key = "ui.confirm"
+    obox.show_type_field = true
+    obox.text = gm.translate("ui.options.hunter.beamLimitConfig.text")
+    obox.button1_pressed = Script.bind(function()
+        local true_self = Instance.find(gm.constants.oOptionsMenu, 1)
+        if not true_self.value then return end
+        local input_limit = true_self:ui_get_element_value("options_popup_text")
+        local lim = tonumber(input_limit)
+        if lim then
+            lim = Math.round(lim)
+            local lim_pre = Options.max_beams
+            Options.max_beams = lim
+            local obox2 = Instance.create(0, 0, gm.constants.oOptionsMenuConfirmation)
+            obox2.depth = obox.depth - 190
+            obox2.menu_parent = gm.constants.oOptionsMenu
+            obox2.button1_style = obox.button2_style
+            obox2.button1_key = "ui.confirm"
+            obox2.text = gm.translate("ui.options.hunter.beamLimitConfig.success", lim)
+            obox2.button2_pressed = Script.bind(function()
+                Options.max_beams = lim_pre
+                beamLimitConfigCallback()
+            end).value
+        else
+            local uierror = Instance.create(0, 0, gm.constants.oUIErrorPopup)
+            uierror.menu_parent = gm.constants.oOptionsMenu
+            uierror.depth = obox.depth - 190
+            uierror.text = gm.translate("ui.options.hunter.beamLimitConfig.error")
+        end
+    end).value
+end]]
+beamLimitConfig:add_getter(function()
+    return string.format("%d", Options.max_beams)
+end)
+beamLimitConfig:add_setter(function(value)
+    value = tonumber(value)
+    Options.max_beams = value and math.max(0, math.floor(value)) or 12
     OptionsTOML:write(Options)
 end)
 

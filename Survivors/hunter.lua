@@ -1121,7 +1121,7 @@ Callback.add(oHunterBeam.on_step, function(instance)
         trail.rate = 0.25
     end
     
-    local maxbeams = Options.gui_maxbeams
+    local maxbeams = Options.max_beams
     if Util.bool(data.spazer) then
         --has_spazer = true
     end

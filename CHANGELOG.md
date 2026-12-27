@@ -1,3 +1,7 @@
+### v0.5.1
+* Added a beam limit configuration text box to the mod options menu.
+  * This completely eliminates any dependence on the ImGui settings menu, so the settings have been removed from there.
+
 ### v0.5.0
 * Completely reworked special skill.
   * New special: Morph Ball - Curl into a ball and enable bomb deployment. !! You cannot climb ropes or jump naturally while morphed !!
